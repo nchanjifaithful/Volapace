@@ -24,9 +24,10 @@ function PlanScreen({ ctx, update, go, restart, hostRef, onBack, openModal, clos
   const items = planned ? [
     ['edit', 'Edit plan', 'Pace, pages or time a day', () => sheet(<EditPlanSheet ctx={ctx} update={update} close={closeModal} />)],
     ['calendar', 'Change finish date', 'Move it earlier or later', () => sheet(<RecalibrateSheet ctx={ctx} update={update} close={closeModal} />)],
-    ctx.paused ? ['play', 'Resume reading', 'Back on Today', () => { setMenu(false); update({ paused: false }); }]
+    ctx.paused ? ['play', 'Resume reading', 'Back on Today', () => { setMenu(false); update({ paused: false, ...reanchor(ctx) }); }]
       : ['pause', 'Pause reading', 'Off Today until you resume', () => { setMenu(false); update({ paused: true }); }],
     ['refresh', 'Reset', 'Start again, skipped pages, notes', () => sheet(<ResetSheet ctx={ctx} update={update} close={closeModal} onNewPlan={() => { closeModal(); planBook(); }} />)],
+    ['close', 'Delete plan', 'Read on without a plan', () => sheet(<DeletePlanSheet ctx={ctx} update={update} close={closeModal} />)],
     ['trash', 'Remove from library', null, remove],
   ] : [
     ['target', 'Create a reading plan', 'A few pages a day', () => { setMenu(false); planBook(); }],
@@ -50,7 +51,7 @@ function PlanScreen({ ctx, update, go, restart, hostRef, onBack, openModal, clos
           ))}
         </div>
       </>}
-      {planned ? <PlanBody ctx={ctx} update={update} go={go} restart={restart} hostRef={hostRef} chs={chs} />
+      {planned ? <PlanBody ctx={ctx} update={update} go={go} restart={restart} hostRef={hostRef} chs={chs} openModal={openModal} closeModal={closeModal} />
         : <NoPlanBody ctx={ctx} go={go} update={update} chs={chs} planBook={planBook} />}
     </div>
   );
@@ -72,7 +73,7 @@ function PlanBookmarks({ ctx, chs, go }) {
   );
 }
 
-function PlanBody({ ctx, update, go, restart, hostRef, chs }) {
+function PlanBody({ ctx, update, go, restart, hostRef, chs, openModal, closeModal }) {
   const N = ctx.days || 1;
   const rest = restDaysOf(ctx);
   // everything below derives from ctx (planSchedule), so it updates as soon as you read anywhere
@@ -144,6 +145,9 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs }) {
     setBanner(false);
   };
 
+  const behind = behindOf(ctx);
+  const adjust = () => openModal(<CatchUpSheet ctx={ctx} b={behind} update={update} close={closeModal} />);
+
   const goal = focus >= 0 ? counts[focus] : 0;
   const microPct = goal ? Math.min(100, (microRead / goal) * 100) : 0;
   const left = statuses.map((s, i) => i).filter(i => i > focus && statuses[i] === 'upcoming' && focus >= 0);
@@ -155,7 +159,7 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs }) {
   return (
     <>
       {/* the book first, then its reading stats */}
-      <BookHeader ctx={ctx} badge={ctx.paused ? 'Paused' : allDone ? 'Finished' : `${ctx.mode || 'Casual'} pace`} stats={[
+      <BookHeader ctx={ctx} badge={ctx.paused ? 'Paused' : allDone ? 'Finished' : behind ? `${behind.days} day${behind.days === 1 ? '' : 's'} behind` : `${ctx.mode || 'Casual'} pace`} tone={behind && !ctx.paused ? 'behind' : null} stats={[
         [null, `${doneCount}/${N}`, 'days done'],
         [null, `${readPct}%`, 'read'],
         [null, allDone ? 'Done' : fmtDate(dayDate(N - 1)).replace(/^\w+, /, ''), allDone ? 'finished' : 'finish date'],
@@ -166,7 +170,7 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 16, background: 'var(--fill)', border: '1px solid var(--line)' }}>
             <Icon name="pause" size={18} style={{ color: 'var(--ink-2)' }} />
             <span style={{ flex: 1, fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink)' }}>This plan is paused. It&rsquo;s off Today until you resume.</span>
-            <button onClick={() => update({ paused: false })} style={{ height: 32, padding: '0 14px', borderRadius: 999, border: 'none', background: 'var(--ink)', color: 'var(--cream)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>Resume</button>
+            <button onClick={() => update({ paused: false, ...reanchor(ctx) })} style={{ height: 32, padding: '0 14px', borderRadius: 999, border: 'none', background: 'var(--ink)', color: 'var(--cream)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>Resume</button>
           </div>
         )}
         {toast && (
@@ -210,12 +214,13 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs }) {
             </div>
           </div>
         )}
+        {behind && <BehindCard b={behind} fin={finishDates(ctx, behind)} onRead={ctx.hasPdf ? () => go('reader', { page: startPageOf(ctx) }) : null} onAdjust={adjust} />}
         {focus >= 0 && (
           <HeroDay ahead={todayDone} hasPdf={ctx.hasPdf} chs={chs} i={focus} N={N} goal={goal} range={ranges[focus]} date={dayDate(focus)}
             isTime={isTime} minutes={plan.minutes} chapterGoal={plan.goalType === 'chapters'}
             microRead={microRead} microPct={microPct}
             onAdd={(p) => { const add = Math.max(0, Math.min(goal - microRead, p)); if (!add) return; if (microRead + add >= goal) completeDay(); else update({ logPages: add, paperDay: { day: focus, ver: ctx.planVer || 0, pages: microRead + add } }); }}
-            onComplete={completeDay} onSkip={skipDay} onRead={ctx.hasPdf ? () => go('reader') : null} />
+            onComplete={completeDay} onSkip={skipDay} onRead={ctx.hasPdf ? () => go('reader', { page: startPageOf(ctx) }) : null} />
         )}
 
         <PlanBookmarks ctx={ctx} chs={chs} go={go} />
@@ -254,13 +259,13 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs }) {
 // The book itself, at the top of its page: one card with the cover and details side by side (the
 // details fill the cover's height: status on top, title and author, then tags at the bottom), and the
 // reading stats under a hairline, split into three even columns.
-function BookHeader({ ctx, badge, stats = [] }) {
+function BookHeader({ ctx, badge, tone: toneKey, stats = [] }) {
   const c = currentBook(ctx);
   const e = ctx.bookId ? Lib.get(ctx.bookId) : null;
   const added = e && e.addedAt ? new Date(e.addedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : null;
   const CW = 84, CH = 126;
   const tag = (t) => <span key={t} style={{ display: 'inline-flex', alignItems: 'center', height: 22, padding: '0 8px', borderRadius: 999, background: 'var(--fill)', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 11.5, color: 'var(--ink-2)', whiteSpace: 'nowrap' }}>{t}</span>;
-  const tone = ctx.paused ? ['var(--fill)', 'var(--ink-2)'] : badge === 'Finished' ? ['var(--ok-soft)', 'var(--ok)'] : ['var(--sage-soft)', 'var(--sage)'];
+  const tone = toneKey === 'behind' ? ['var(--amber-soft)', 'var(--amber)'] : ctx.paused ? ['var(--fill)', 'var(--ink-2)'] : badge === 'Finished' ? ['var(--ok-soft)', 'var(--ok)'] : ['var(--sage-soft)', 'var(--sage)'];
   return (
     <div style={{ padding: 'calc(var(--sat) + 60px) 20px 16px' }}>
       <div style={{ borderRadius: 'var(--card-radius)', border: '1px solid var(--line)', background: 'var(--surface)', padding: 14 }}>
@@ -312,14 +317,14 @@ function NoPlanBody({ ctx, go, update, chs, planBook }) {
   return (
     <>
       <BookHeader ctx={ctx} badge="No plan" stats={[
-        [null, `${pct}%`, 'read'],
+        [null, `${read}/${total}`, 'pages read'],
         [null, `p. ${page}`, 'current page'],
         [null, `${Math.max(0, total - read)}`, 'pages to go'],
       ]} />
       <div style={{ padding: '0 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <Card pad={20}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            <Ring value={pct} size={62} stroke={6}><span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 14, color: 'var(--ink)' }}>{pct}%</span></Ring>
+            <Ring value={pct} size={62} stroke={6}><span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', fontFamily: 'var(--font-ui)', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums' }}><span style={{ fontWeight: 600, fontSize: read > 999 ? 12 : 14, color: 'var(--ink)' }}>{read}</span><span style={{ fontSize: 10, color: 'var(--ink-3)' }}>/{total}</span></span></Ring>
             <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-ui)' }}>
               <div style={{ fontWeight: 600, fontSize: 18, color: 'var(--ink)', letterSpacing: -0.3 }}>{read ? `${read} of ${total} pages read` : 'Not started yet'}</div>
               <div style={{ fontSize: 13, color: 'var(--ink-2)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ch ? `${ch} · ` : ''}Page {page}</div>
@@ -353,47 +358,90 @@ function NoPlanBody({ ctx, go, update, chs, planBook }) {
   );
 }
 
-// Remove a book: from the library only (the PDF stays in the folder), or delete the PDF too
-// Remove one book (entry) or several (entries): from the library only (PDFs stay in the folder),
-// or delete the PDFs too. Paper books have no file, so they're simply removed.
+// A confirm pop-up with a clear choice: the options are radio cards (one is picked to start with),
+// then a single button carries out the picked option. Cancel leaves everything as it was.
+function ChoicePopup({ icon, title, sub, note, options, value, onChange, action, onAction, onCancel, busy, calm }) {
+  return (
+    <Popup>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+        <div style={{ width: 52, height: 52, borderRadius: 999, background: calm ? 'var(--fill)' : 'var(--sage-soft)', color: calm ? 'var(--ink)' : 'var(--sage)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={24} /></div>
+        <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 21, color: 'var(--ink)', letterSpacing: -0.4, marginTop: 12, lineHeight: 1.2 }}>{title}</div>
+        {sub && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)', marginTop: 4, lineHeight: 1.4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{sub}</div>}
+      </div>
+      {options && options.length > 0 && (
+        <div role="radiogroup" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
+          {options.map(([k, l, d]) => {
+            const on = value === k;
+            return (
+              <button key={k} role="radio" aria-checked={on} onClick={() => onChange(k)} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '12px 14px', borderRadius: 16, cursor: 'pointer', textAlign: 'left',
+                background: on ? 'var(--surface)' : 'var(--fill)', border: on ? '1.5px solid var(--ink)' : '1.5px solid transparent', transition: 'border-color .15s, background .15s' }}>
+                <span style={{ width: 20, height: 20, borderRadius: 999, flexShrink: 0, marginTop: 1, boxSizing: 'border-box', border: on ? '6px solid var(--ink)' : '1.5px solid var(--ink-3)', background: 'var(--surface)', transition: 'border .15s' }} />
+                <span style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-ui)' }}>
+                  <span style={{ display: 'block', fontWeight: 600, fontSize: 14.5, color: 'var(--ink)' }}>{l}</span>
+                  <span style={{ display: 'block', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2, lineHeight: 1.4 }}>{d}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {note && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', textAlign: 'center', marginTop: 12, lineHeight: 1.4 }}>{note}</div>}
+      <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+        <Button variant="soft" style={{ flex: 1, padding: '0 12px' }} onClick={onCancel}>Cancel</Button>
+        <Button variant={calm ? 'primary' : 'accent'} style={{ flex: 1.3, padding: '0 12px', whiteSpace: 'nowrap' }} disabled={busy} onClick={onAction}>{action}</Button>
+      </div>
+    </Popup>
+  );
+}
+
+// Remove one book (entry) or several (entries). PDFs can stay in the Volapace folder (the book can
+// come back with its progress) or be deleted from the phone. Paper books have no file.
 function RemoveBookSheet({ entry, entries, close, onRemoved }) {
   const list = entries || [entry];
   const many = list.length > 1;
-  const anyPdf = list.some(e => !e.paper);
+  const pdfs = list.filter(e => !e.paper).length;
+  const [keep, setKeep] = React.useState('keep');
   const [busy, setBusy] = React.useState(false);
-  const run = async (hard) => {
+  const run = async () => {
     if (busy) return; setBusy(true);
-    for (const e of list) { if (hard || e.paper) await Lib.remove(e.id); else Lib.hide(e.id); }
+    for (const e of list) { if (keep === 'delete' || e.paper) await Lib.remove(e.id); else Lib.hide(e.id); }
     onRemoved && onRemoved(list.map(e => e.id));
   };
+  const the = pdfs > 1 ? 'the PDFs' : 'the PDF';
   return (
-    <BottomSheet>
-      <SheetHeader icon="trash" title={many ? `Remove ${list.length} books?` : 'Remove this book?'} sub={many ? list.slice(0, 3).map(e => e.title).join(', ') + (list.length > 3 ? ` and ${list.length - 3} more` : '') : list[0].title} />
-      <div style={{ borderRadius: 16, border: '1px solid var(--line)', overflow: 'hidden', marginBottom: 12 }}>
-        {anyPdf && (
-          <button onClick={() => run(false)} style={removeRow(true)}>
-            <div style={removeIcon(false)}><Icon name="library" size={18} /></div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 15, color: 'var(--ink)' }}>Remove from library</div>
-              <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>{many ? 'The PDFs stay in your Volapace folder' : 'The PDF stays in your Volapace folder'}</div>
-            </div>
-          </button>
-        )}
-        <button onClick={() => run(true)} style={removeRow(false)}>
-          <div style={removeIcon(true)}><Icon name="trash" size={18} /></div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 15, color: 'var(--sage)' }}>{!anyPdf ? (many ? 'Remove books' : 'Remove book') : many ? 'Delete the PDFs too' : 'Delete the PDF too'}</div>
-            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>{!anyPdf ? 'Plans and progress are removed' : many ? 'Deletes the files, their plans and progress' : 'Deletes the file, its plan and progress'}</div>
-
-          </div>
-        </button>
-      </div>
-      <Button full variant="soft" onClick={close}>Cancel</Button>
-    </BottomSheet>
+    <ChoicePopup icon="trash" title={many ? `Remove ${list.length} books?` : 'Remove this book?'}
+      sub={many ? list.slice(0, 3).map(e => e.title).join(', ') + (list.length > 3 ? ` and ${list.length - 3} more` : '') : list[0].title}
+      options={pdfs ? [
+        ['keep', `Keep ${the} on this phone`, `${pdfs > 1 ? 'They stay' : 'It stays'} in your Volapace folder. Add ${pdfs > 1 ? 'them' : 'it'} back any time and your progress returns.`],
+        ['delete', `Delete ${the} too`, `${pdfs > 1 ? 'The files are' : 'The file is'} deleted from this phone, with ${pdfs > 1 ? 'their' : 'its'} plan, progress and notes.`],
+      ] : null}
+      note={pdfs ? (pdfs < list.length ? 'Paper books are removed with their plans and progress.' : null) : `${many ? 'Their' : 'Its'} plan, progress and notes are removed.`}
+      value={keep} onChange={setKeep} busy={busy}
+      action={keep === 'delete' || !pdfs ? (many ? 'Delete books' : 'Delete book') : (many ? 'Remove books' : 'Remove book')} onAction={run} onCancel={close} />
   );
 }
-const removeRow = (line) => ({ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', background: 'none', border: 'none', borderBottom: line ? '1px solid var(--line)' : 'none', cursor: 'pointer', textAlign: 'left' });
-const removeIcon = (red) => ({ width: 34, height: 34, borderRadius: 999, background: red ? 'var(--sage-soft)' : 'var(--fill)', color: red ? 'var(--sage)' : 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 });
+
+// Delete a book's plan. The book stays; its reading can be kept (read on without a plan) or cleared.
+const PLAN_FIELDS = ['days', 'ppd', 'doneDays', 'goalType', 'chPerDay', 'minutes', 'mode', 'restDays', 'catchUp', 'planStart', 'planDays', 'dayDates', 'paused', 'planStartDate', 'planAnchor', 'paperDay', 'time', 'remindOn'];
+function DeletePlanSheet({ ctx, update, close }) {
+  const [what, setWhat] = React.useState('keep');
+  const run = () => {
+    const patch = PLAN_FIELDS.reduce((o, k) => ({ ...o, [k]: undefined }), { planVer: (ctx.planVer || 0) + 1 });
+    if (what === 'clear') {
+      Object.assign(patch, { readPages: [], page: readingList(ctx)[0] || 1, finishedAt: undefined });
+      if (ctx.bookId) Lib.upsert({ id: ctx.bookId, finishedAt: null });
+    }
+    update(patch); close(); Platform.toast(what === 'clear' ? 'Plan deleted, progress cleared' : 'Plan deleted');
+  };
+  return (
+    <ChoicePopup icon="close" title="Delete this plan?" sub="The book stays in your library. You can make a new plan any time."
+      options={[
+        ['keep', 'Keep my reading', 'Pages read and your place stay. Read on at your own pace.'],
+        ['clear', 'Clear my reading too', 'Pages read and your place go back to the start. Notes, bookmarks and your streak stay.'],
+      ]}
+      value={what} onChange={setWhat} action="Delete plan" onAction={run} onCancel={close} />
+  );
+}
 
 // Move the finish date earlier or later; the rest of the book is re-spread from where you are
 function RecalibrateSheet({ ctx, update, close }) {
@@ -410,7 +458,7 @@ function RecalibrateSheet({ ctx, update, close }) {
   const diff = Math.round((finish - curFinish) / 864e5);
   const ppd = Math.ceil(left / days);
   const onDate = (v) => { if (!v) return; const [y, m, d] = v.split('-').map(Number); setDays(Math.max(1, Math.min(left, readingDaysUntil(new Date(y, m - 1, d), rest) + 1))); };
-  const save = () => { update({ planStart: ri, doneDays: 0, days, ppd, goalType: plan.goalType === 'time' ? 'time' : 'pages', restDays: rest, dayDates: {}, planDays: null, mode: 'Custom', planVer: (ctx.planVer || 0) + 1 }); close(); };
+  const save = () => { update({ planStart: ri, doneDays: 0, days, ppd, goalType: plan.goalType === 'time' ? 'time' : 'pages', restDays: rest, dayDates: {}, planDays: null, mode: 'Custom', planVer: (ctx.planVer || 0) + 1, planAnchor: { date: dayISO(TODAY), done: 0 } }); close(); };
   return (
     <BottomSheet>
       <SheetHeader icon="calendar" title="Change finish date" sub="Re-plan the rest of the book from where you are" />
@@ -421,6 +469,7 @@ function RecalibrateSheet({ ctx, update, close }) {
       </div>
       <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 13.5, color: 'var(--ink-2)', marginBottom: 8 }}>Reading days from today</div>
       <NumField value={days} onChange={setDays} min={1} max={Math.min(365, left)} suffix={days === 1 ? 'day' : 'days'} />
+      <MaxDaysNote pages={left} left at={days >= Math.min(365, left)} />
       <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 13.5, color: 'var(--ink-2)', margin: '16px 0 8px' }}>Or pick the date</div>
       <label style={{ display: 'flex', alignItems: 'center', gap: 10, height: 50, padding: '0 14px', borderRadius: 14, background: 'var(--fill)', border: '1px solid var(--line)', cursor: 'pointer' }}>
         <Icon name="calendar" size={20} style={{ color: 'var(--ink-2)' }} />
@@ -439,6 +488,77 @@ function RecalibrateSheet({ ctx, update, close }) {
         <Button style={{ flex: 2 }} onClick={save}>Update finish date</Button>
       </div>
     </BottomSheet>
+  );
+}
+
+// The finish date the plan was heading for, and where it lands if the missed days just move along.
+function finishDates(ctx, b) {
+  const rest = restDaysOf(ctx), N = ctx.days || 1, done = ctx.doneDays || 0;
+  const startToday = !todayIsDone(ctx) && (!rest.includes(TODAY.getDay()) || rest.length >= 7);
+  const nth = (n) => n <= 0 ? TODAY : startToday ? (n === 1 ? TODAY : addReadingDays(TODAY, n - 1, rest)) : addReadingDays(TODAY, n, rest);
+  const left = N - done;
+  return { planned: nth(left - b.days), late: nth(left), daysLeft: left - b.days };
+}
+const shortDate = (d) => d.toDateString() === TODAY.toDateString() ? 'today' : `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+
+// Shown on the book page when reading days went by without the plan moving on: how far behind,
+// what to read to catch up, and what that does to the finish date.
+function BehindCard({ b, fin, onRead, onAdjust }) {
+  const n = b.days, s = n === 1 ? '' : 's';
+  return (
+    <div style={{ padding: 16, borderRadius: 'var(--card-radius)', background: 'var(--amber-soft)', border: '1px solid var(--amber-ring)', animation: 'fadeUp .3s cubic-bezier(.2,.8,.2,1)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ width: 38, height: 38, borderRadius: 999, background: 'var(--amber)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon name="clock" size={20} /></div>
+        <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-ui)' }}>
+          <div style={{ fontWeight: 600, fontSize: 16, color: 'var(--ink)', letterSpacing: -0.2 }}>You&rsquo;re {n} day{s} behind</div>
+          <div style={{ fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2, lineHeight: 1.4 }}>{n === 1 ? 'A reading day went by' : `${n} reading days went by`} without finishing {n === 1 ? 'its' : 'their'} pages.</div>
+        </div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', marginTop: 14, padding: '10px 0', borderRadius: 14, background: 'var(--surface)', border: '1px solid var(--line)' }}>
+        {[[`p. ${b.from}–${b.to}`, `${b.pages} pages to catch up`], [shortDate(fin.late), fin.daysLeft > 0 ? `finish, not ${shortDate(fin.planned)}` : 'finish at this pace']].map(([v, l], i) => (
+          <div key={i} style={{ textAlign: 'center', borderLeft: i ? '1px solid var(--line)' : 'none', padding: '0 6px', minWidth: 0 }}>
+            <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15.5, color: 'var(--ink)', letterSpacing: -0.2, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{v}</div>
+            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 11.5, color: 'var(--ink-2)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+        {onRead && <button onClick={onRead} style={{ ...amberBtn, flex: 1, background: 'var(--ink)', color: 'var(--cream)', border: 'none' }}><Icon name="book" size={16} />Catch up</button>}
+        <button onClick={onAdjust} style={{ ...amberBtn, flex: 1 }}><Icon name="calendar" size={16} />Adjust plan</button>
+      </div>
+    </div>
+  );
+}
+const amberBtn = { height: 40, padding: '0 12px', borderRadius: 999, border: '1.5px solid var(--line)', background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13.5, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, whiteSpace: 'nowrap' };
+
+// Behind: spread the missed pages over the days left (same finish date), or move the finish date
+// back by the missed days (same pages a day). Either way the plan is back on track from today.
+function CatchUpSheet({ ctx, b, update, close }) {
+  const sched = planSchedule(ctx), N = ctx.days || 1, done = ctx.doneDays || 0;
+  const fin = finishDates(ctx, b);
+  const left = sched.slice(done).reduce((s, d) => s + d.count, 0);
+  const R = Math.min(left, fin.daysLeft);
+  const canSpread = R >= 1 && ctx.goalType !== 'chapters';
+  const now = Math.round(left / Math.max(1, N - done)), then = canSpread ? Math.ceil(left / R) : now;
+  const [pick, setPick] = React.useState(canSpread ? 'spread' : 'move');
+  const run = () => {
+    if (pick === 'spread') {
+      const base = Math.floor(left / R), rem = left - base * R;
+      const pd = ctx.planDays && ctx.planDays.ver === (ctx.planVer || 0) ? ctx.planDays : {};
+      const counts = [...sched.slice(0, done).map(d => d.count), ...Array.from({ length: R }, (_, i) => base + (i < rem ? 1 : 0))];
+      update({ days: done + R, ppd: Math.ceil(left / R), planDays: { ver: ctx.planVer || 0, counts, skipped: (pd.skipped || []).filter(i => i < done) }, ...reanchor(ctx) });
+      Platform.toast(`About ${then} pages a day now`);
+    } else { update(reanchor(ctx)); Platform.toast(`Finish date moved to ${shortDate(fin.late)}`); }
+    close();
+  };
+  const opts = [
+    canSpread && ['spread', 'Spread the missed pages', `Keep your finish date (${shortDate(fin.planned)}). About ${then} pages a day instead of ${now}.`],
+    ['move', 'Move my finish date', `Same pages a day. You finish ${shortDate(fin.late)} instead of ${fin.daysLeft > 0 ? shortDate(fin.planned) : 'on time'}.`],
+  ].filter(Boolean);
+  return (
+    <ChoicePopup icon="calendar" title="Get back on track" sub={`${b.days} reading day${b.days === 1 ? '' : 's'} behind · ${b.pages} pages to catch up`}
+      options={opts} value={pick} onChange={setPick} note={canSpread ? null : ctx.goalType === 'chapters' ? 'Chapter plans keep whole chapters, so the finish date moves.' : 'No reading days are left before your finish date.'}
+      action="Update plan" onAction={run} onCancel={close} calm />
   );
 }
 
@@ -564,7 +684,7 @@ function EditPlanSheet({ ctx, update, close }) {
   const ppdN = basis === 'days' ? Math.ceil(left / days) : basis === 'pages' ? ppd : Math.max(1, Math.round(mins * PAGES_PER_HOUR / 60));
   const daysN = basis === 'days' ? days : Math.max(1, Math.ceil(left / ppdN));
   const finish = addReadingDays(TODAY, Math.max(0, daysN - 1), rest);
-  const save = () => { update({ planStart: ri, doneDays: 0, days: daysN, ppd: ppdN, goalType: basis === 'time' ? 'time' : 'pages', minutes: mins, restDays: rest, dayDates: {}, mode: 'Custom', planVer: (ctx.planVer || 0) + 1 }); close(); };
+  const save = () => { update({ planStart: ri, doneDays: 0, days: daysN, ppd: ppdN, goalType: basis === 'time' ? 'time' : 'pages', minutes: mins, restDays: rest, dayDates: {}, mode: 'Custom', planVer: (ctx.planVer || 0) + 1, planAnchor: { date: dayISO(TODAY), done: 0 } }); close(); };
   const stat = (n, l) => <div style={{ flex: 1 }}><div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 18, color: 'var(--ink)', letterSpacing: -0.3 }}>{n}</div><div style={{ fontFamily: 'var(--font-ui)', fontSize: 11.5, color: 'var(--ink-2)', marginTop: 2 }}>{l}</div></div>;
   return (
     <BottomSheet>
@@ -579,7 +699,7 @@ function EditPlanSheet({ ctx, update, close }) {
           <button key={k} onClick={() => setBasis(k)} style={{ flex: 1, height: 34, borderRadius: 999, border: 'none', cursor: 'pointer', fontFamily: 'var(--font-ui)', fontWeight: basis === k ? 600 : 500, fontSize: 13, background: basis === k ? 'var(--ink)' : 'transparent', color: basis === k ? 'var(--cream)' : 'var(--ink-2)' }}>{l}</button>
         ))}
       </div>
-      {basis === 'days' && <NumField value={days} onChange={setDays} min={1} max={Math.min(365, left)} suffix={days === 1 ? 'day' : 'days'} />}
+      {basis === 'days' && <><NumField value={days} onChange={setDays} min={1} max={Math.min(365, left)} suffix={days === 1 ? 'day' : 'days'} /><MaxDaysNote pages={left} left at={days >= Math.min(365, left)} /></>}
       {basis === 'pages' && <NumField value={ppd} onChange={setPpd} min={1} max={left} suffix="pages" />}
       {basis === 'time' && <NumField value={mins} onChange={setMins} min={5} max={240} suffix="min" />}
       <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 15, color: 'var(--ink)', margin: '16px 2px 8px' }}>Rest days</div>
@@ -605,7 +725,7 @@ function ResetSheet({ ctx, update, close, onNewPlan }) {
   const first = readingList(ctx)[0] || 1;
   const nb = (ctx.bookmarks || []).length, nh = (ctx.highlights || []).length, ns = (ctx.skip || []).length;
   const actions = [
-    ['progress', 'refresh', 'Start the book again', `Back to page ${first}, plan restarts at day 1`, () => update({ planStart: 0, doneDays: 0, page: first, planVer: (ctx.planVer || 0) + 1 })],
+    ['progress', 'refresh', 'Start the book again', `Back to page ${first}, plan restarts at day 1`, () => update({ planStart: 0, doneDays: 0, page: first, dayDates: {}, planVer: (ctx.planVer || 0) + 1, planAnchor: { date: dayISO(TODAY), done: 0 } })],
     ['skips', 'pages', 'Reset skipped pages', ns ? `${ns} page${ns === 1 ? '' : 's'} will count as reading again` : 'No pages skipped', () => update({ skip: [], planVer: (ctx.planVer || 0) + 1 }), !ns],
     ['marks', 'bookmark', 'Clear bookmarks & notes', nb + nh ? `${nb} bookmark${nb === 1 ? '' : 's'}, ${nh} highlight${nh === 1 ? '' : 's'}` : 'Nothing saved yet', () => update({ bookmarks: [], highlights: [] }), !(nb + nh)],
     ['display', 'sliders', 'Reset reader display', 'Zoom 100%, light pages, continuous scrolling', () => update({ readerZoom: 1, pageLook: 'light', scrollMode: 'vertical', vSnap: false })],
@@ -657,5 +777,5 @@ function TabBar({ active, onNav }) {
   );
 }
 
-Object.assign(window, { paperLogged, RemoveBookSheet, RecalibrateSheet, PlanScreen, TabBar,
+Object.assign(window, { paperLogged, RemoveBookSheet, DeletePlanSheet, ChoicePopup, startPageOf, RecalibrateSheet, PlanScreen, TabBar,
  EditPlanSheet, ResetSheet, BookmarkList, chaptersFor });

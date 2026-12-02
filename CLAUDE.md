@@ -56,7 +56,8 @@ app/src/main/java/app/volapace/
   Library.java          Books folder index (index.json): content-hash ids (SHA-1 of size + first/last 64 KB), page
                         counts and 240 px covers via PdfRenderer, FileObserver, incremental scan. Folder is
                         /storage/emulated/0/Volapace once "All files access" is granted, else the app's own folder.
-  ReaderWebView.java    Adds Highlight / Note to Android's text-selection menu while the reader is open.
+  ReaderWebView.java    Hides Android's text-selection menu while the reader is open (the reader draws its own
+                        SelectionBar). Speaker.java: read aloud with the phone's TextToSpeech.
   Reminders.java        AlarmManager + local notifications: daily reminder, streak rescue, quiet hours.
                         Receivers: ReminderReceiver, BootReceiver. ShareProvider serves files to the share sheet.
   StreakWidget.java     Home-screen streak widget (layout/widget_streak.xml). The UI sends the goal days via
@@ -85,6 +86,7 @@ web/src/ (load order is in build.mjs — the files share globals, as in the prot
 - Pages read are counted once per page per book (`countedPages`), the first time a page is ticked. Reader time is logged per book in `log[day].k[bookId]`.
 - Every change goes through `update(data)` → `applyHistory()`, which also writes the reading log (`ctx.log`), page deltas, sessions and finished books. Special keys: `logPages`, `endSession`.
 - The plan is derived, never stored as screen state: `planSchedule(ctx)` builds the days from `days`, `doneDays`, `planDays` (`counts`, `skipped`) and `planVer`. `markTodayDone()` advances `doneDays` and adds today to `doneDates`.
+- Falling behind: `behindOf(s)` compares `doneDays` with the reading days since the plan's `planAnchor` (`{ date, done }`, else `planStartDate`). Anything that re-plans, resumes or catches up must reset the anchor with `reanchor(s)` (or `{ date: today, done: 0 }` when `doneDays` goes back to 0), or the plan will look behind. `startPageOf(s)` is where the reader opens.
 - Pages ticked as read: `ctx.readPages`. Rest days: `ctx.restDays` (array of weekday numbers; older plans used `catchUp`). New plans are drafts (`planDraft`) until Summary → Start.
 - Global settings: `notify` (on, time, rescue, rescueTime), `quiet`, `yearGoal`, `autoCatchUp`. Profile: localStorage `vp_account` (name, email, ISO `since`, `photo` data URL).
 
@@ -102,7 +104,8 @@ web/src/ (load order is in build.mjs — the files share globals, as in the prot
 - Screens that fill the viewport exactly (reader, intro, welcome, streak) are listed in `FULL` in `app.jsx`.
 - Use `var(--sat)` / `var(--sab)` for top and bottom spacing, not fixed iPhone values.
 - To test PDFs in the browser, put a generated PDF into IndexedDB `volapace-dev`/`files` and call `window.__vp.library()`.
-- Never tested on a real phone yet: All-files-access folder move, Check for updates, the Highlight/Note selection menu, the streak widget, Import from a file, the "Add to library?" sheet after Open with Volapace (the shell adds `existed` to the incoming JSON; in a browser, test with `window.__vpIncoming({ id, title, pages, existed: false })`).
+- Highlights are stored as page-relative rects merged into one bar per line (`lineRects` in reader-view.jsx, also applied when drawing older ones). While a selection exists, the reader root has `vp-selecting`, which stretches each text layer's `.endOfContent` so drag-selecting doesn't jump (the pdf.js viewer trick).
+- Never tested on a real phone yet: All-files-access folder move, Check for updates, the reader's own selection bar (Android's menu emptied in ReaderWebView), Read aloud, the streak widget, Import from a file, the "Add to library?" sheet after Open with Volapace (the shell adds `existed` to the incoming JSON; in a browser, test with `window.__vpIncoming({ id, title, pages, existed: false })`).
 - Chapters come only from the PDF outline or from starts marked by hand (`entry.chapters` with `chManual`, set by `PdfStore.setChapters`). Nothing is guessed from page text; `Lib.heal()` drops older guessed lists.
 - Spacing uses one scale; the layout tokens are `SP` in theme.jsx (20 page edge, 16 card padding, 12 between cards, 20 between sections). Icons: `ICON_PATHS` on a 24 grid, sizes from `ICON_SCALE`, emphasis with `weight="bold"`.
 - Reader zoom (reader-view.jsx): pinch uses touch events (non-passive, so the WebView can't scroll or cancel mid-pinch). While pinching, only a transform is applied (`zoomFrame`); on release the zoom changes and the layout effect scrolls so the anchor page lands where the preview drew it. Swipe mode keeps one strip element at every zoom so the page never re-mounts. Test in a browser by dispatching `TouchEvent`s on the reader's scroll area.

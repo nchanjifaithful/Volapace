@@ -29,6 +29,10 @@ a{color:var(--sage)}
 @keyframes screenIn { from { transform: translateX(16px); } to { transform: none; } }
 @keyframes screenOut { from { opacity: 1; } to { opacity: 0; } }
 @keyframes fadeUp { from { transform: translateY(10px); } to { transform: none; } }
+@keyframes hlIn { from { transform: scaleX(0.15); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+@keyframes selIn { from { transform: translate(-50%, var(--sel-from, -100%)) scale(0.94); opacity: 0; } to { opacity: 1; } }
+@keyframes wave { 0%,100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+.vp-wave{display:inline-flex;align-items:center;gap:2px;height:14px}.vp-wave i{display:block;width:3px;height:14px;border-radius:2px;background:currentColor;animation:wave 0.9s ease-in-out infinite}.vp-wave i:nth-child(2){animation-delay:.15s}.vp-wave i:nth-child(3){animation-delay:.3s}
 @keyframes pop { from { transform: scale(0.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes grow { from { transform: scaleY(0.4); } to { transform: scaleY(1); } }
@@ -47,6 +51,7 @@ a{color:var(--sage)}
 .textLayer{position:absolute;inset:0;overflow:hidden;line-height:1;text-size-adjust:none;-webkit-text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;z-index:2;-webkit-user-select:text;user-select:text}
 .textLayer span,.textLayer br{color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0% 0%}
 .textLayer .endOfContent{display:block;position:absolute;inset:100% 0 0;z-index:-1;cursor:default;user-select:none}
+.vp-selecting .textLayer .endOfContent,.textLayer.vp-press .endOfContent{top:0}
 .textLayer ::selection,.vp-page ::selection{background:rgba(217,4,41,0.22)}
 .spin { animation: spin .8s linear infinite; }
 .laser { animation: laser 1.7s cubic-bezier(.45, 0, .55, 1) infinite; }

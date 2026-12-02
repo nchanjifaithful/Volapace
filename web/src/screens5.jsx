@@ -24,6 +24,17 @@ function BottomSheet({ children }) {
 // TAB 3 — LIBRARY
 // ════════════════════════════════════════════════════════════
 const LIB_FILTERS = [['all', 'All'], ['active', 'Reading'], ['completed', 'Finished'], ['paused', 'Paused'], ['unscheduled', 'Saved']];
+// Library order: [key, menu label, short label, compare]. Ties fall back to the title.
+const readOf = (b) => b.status === 'completed' ? 1 : (b.pdf ? Math.max((b.snap.readPages || []).length, b.page) : b.page) / Math.max(1, b.pages);
+const LIB_SORTS = [
+  ['recent', 'Recently opened', 'Recent', (a, b) => Math.max(b.entry.lastOpened || 0, b.entry.addedAt || 0) - Math.max(a.entry.lastOpened || 0, a.entry.addedAt || 0)],
+  ['added', 'Date added', 'Added', (a, b) => (b.entry.addedAt || 0) - (a.entry.addedAt || 0)],
+  ['progress', 'Reading progress', 'Progress', (a, b) => readOf(b) - readOf(a)],
+  ['short', 'Fewest pages', 'Shortest', (a, b) => (a.pages || 0) - (b.pages || 0)],
+  ['long', 'Most pages', 'Longest', (a, b) => (b.pages || 0) - (a.pages || 0)],
+  ['title', 'Title A–Z', 'A–Z', () => 0],
+  ['author', 'Author A–Z', 'Author', (a, b) => (a.author || '￿').localeCompare(b.author || '￿')],
+];
 
 // Windowed list: only rows near the viewport are mounted, so 1,000+ books stay smooth.
 // Rows have a fixed height; the scroller is the app's content area (ScrollCtx from shell.jsx).
@@ -71,7 +82,12 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
   const lib = useLib();
   const ALL = React.useMemo(() => lib.map(e => entryBook(e, ctx)), [lib, ctx]);
   const needle = q.trim().toLowerCase();
-  const shown = ALL.filter(b => (filter === 'all' || b.status === filter) && (!needle || b.title.toLowerCase().includes(needle) || (b.author || '').toLowerCase().includes(needle)));
+  const [sort, setSortRaw] = React.useState(() => { try { const v = localStorage.getItem('vp_libsort'); return LIB_SORTS.some(s => s[0] === v) ? v : 'recent'; } catch (e) { return 'recent'; } });
+  const setSort = (v) => { setSortRaw(v); try { localStorage.setItem('vp_libsort', v); } catch (e) {} };
+  const [sortMenu, setSortMenu] = React.useState(false);
+  const sorter = LIB_SORTS.find(s => s[0] === sort) || LIB_SORTS[0];
+  const shown = React.useMemo(() => ALL.filter(b => (filter === 'all' || b.status === filter) && (!needle || b.title.toLowerCase().includes(needle) || (b.author || '').toLowerCase().includes(needle)))
+    .sort((a, b) => sorter[3](a, b) || a.title.localeCompare(b.title)), [ALL, filter, needle, sort]);
   const finished = ALL.filter(b => b.status === 'completed').length;
   const remove = (b) => openModal(<RemoveBookSheet entry={b.entry} close={closeModal} onRemoved={() => { closeModal(); if (b.id === ctx.bookId) forget && forget(); }} />);
   const label = LIB_FILTERS.find(f => f[0] === filter)[1];
@@ -94,7 +110,7 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
   };
   const done = (msg) => { setSel(null); Platform.toast(msg); };
   const pauseSel = () => { canPause.forEach(b => patchBook(b, { paused: true })); done(`${canPause.length} paused`); };
-  const resumeSel = () => { canResume.forEach(b => patchBook(b, { paused: false })); done(`${canResume.length} resumed`); };
+  const resumeSel = () => { canResume.forEach(b => patchBook(b, { paused: false, ...reanchor(b.snap || {}) })); done(`${canResume.length} resumed`); };
   const finishSel = () => {
     const today = dayISO(TODAY), now = Date.now();
     canFinish.forEach(b => patchBook(b, { finishedAt: now, paused: false }));
@@ -175,6 +191,23 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
         <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 17, color: 'var(--ink)', letterSpacing: -0.2 }}>
           {needle ? 'Results' : filter === 'all' ? 'All books' : label} <span style={{ color: 'var(--ink-3)', fontWeight: 500 }}>{shown.length}</span>
         </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, position: 'relative' }}>
+        <button onClick={() => setSortMenu(m => !m)} aria-label="Sort books" style={{ height: 40, padding: '0 12px 0 10px', borderRadius: 999, border: '1px solid var(--line)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
+          background: sortMenu ? 'var(--ink)' : 'var(--fill)', color: sortMenu ? 'var(--cream)' : 'var(--ink)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap' }}>
+          <Icon name="sliders" size={16} />{sorter[2]}
+        </button>
+        {sortMenu && <>
+          <div onClick={() => setSortMenu(false)} style={{ position: 'fixed', inset: 0, zIndex: 6 }} />
+          <div style={{ position: 'absolute', top: 48, right: 0, zIndex: 7, width: 220, padding: '6px 6px', borderRadius: 20, background: 'var(--surface)', border: '1px solid var(--line)', boxShadow: 'var(--shadow-float)', animation: 'pop .18s ease-out', transformOrigin: 'top right' }}>
+            <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 12, color: 'var(--ink-3)', padding: '8px 10px 4px' }}>Sort by</div>
+            {LIB_SORTS.map(([k, l]) => (
+              <button key={k} onClick={() => { setSort(k); setSortMenu(false); }} style={{ width: '100%', height: 42, display: 'flex', alignItems: 'center', gap: 10, padding: '0 10px', borderRadius: 12, border: 'none', cursor: 'pointer', textAlign: 'left',
+                background: sort === k ? 'var(--fill)' : 'none', fontFamily: 'var(--font-ui)', fontWeight: sort === k ? 600 : 500, fontSize: 14.5, color: 'var(--ink)' }}>
+                <span style={{ flex: 1 }}>{l}</span>{sort === k && <Icon name="check" size={16} weight="bold" />}
+              </button>
+            ))}
+          </div>
+        </>}
         <div style={{ display: 'flex', padding: 4, borderRadius: 999, background: 'var(--fill)', border: '1px solid var(--line)' }}>
           {[['grid', 'grid'], ['list', 'list']].map(([k, ic]) => (
             <button key={k} onClick={() => setView(k)} style={{ width: 36, height: 30, borderRadius: 999, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -183,11 +216,12 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
             </button>
           ))}
         </div>
+        </div>
       </div>
 
       {shown.length === 0 && <div style={{ textAlign: 'center', padding: '28px 0', fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)' }}>{needle ? `No books match “${q.trim()}”` : 'No books here yet'}</div>}
 
-      <div key={filter + view} style={{ animation: 'fadeUp .28s cubic-bezier(.2,.8,.2,1)' }}>
+      <div key={filter + view + sort} style={{ animation: 'fadeUp .28s cubic-bezier(.2,.8,.2,1)' }}>
         {view === 'grid' ? (
           VIRTUAL ? <VirtualRows count={Math.ceil(shown.length / 3)} rowHeight={gridRowH} render={gridRow} />
           : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', columnGap: 12, rowGap: 20 }}>
@@ -385,7 +419,6 @@ function YouScreen({ theme, setTheme, openModal, closeModal, account, setAccount
     <div style={SCREEN_PAD}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginBottom: 16 }}>
         <h1 style={H1}>Profile</h1>
-        <IconBtn name="more" onClick={() => editAccount()} />
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16 }}>
@@ -511,7 +544,7 @@ function Popup({ children }) {
   );
 }
 
-// Check for updates: a progress bar while it asks GitHub, then the outcome.
+// Check for updates: a progress bar while it asks for the latest release, then the outcome.
 function UpdateSheet({ close }) {
   const [r, setR] = React.useState(null); // null while checking
   const [prog, setProg] = React.useState(0);

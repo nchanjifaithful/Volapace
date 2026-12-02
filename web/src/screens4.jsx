@@ -96,41 +96,57 @@ function TodayCard({ ctx, b, featured, onRead, onPlan }) {
   const d = sched[Math.min(sched.length - 1, plan.doneDays)]; // today, or the next day once today is done
   const isTime = plan.goalType === 'time';
   const mins = Math.floor(bookSecsToday(ctx, entry.id) / 60);
-  const read = s.hasPdf ? readInRange(s, d.from, d.to) : paperLogged(s, Math.min(sched.length - 1, plan.doneDays));
+  const behind = behindOf(s); // missed reading days: the card asks for the catch-up pages instead
+  const read = s.hasPdf ? readInRange(s, behind ? behind.from : d.from, behind ? behind.to : d.to) : paperLogged(s, Math.min(sched.length - 1, plan.doneDays));
+  const goalN = behind ? behind.pages : d.count;
   const chs = entry.chapters || (PdfStore.id === entry.id ? PdfStore.chapters : null);
   const ch = chaptersFor(d.from, d.to, chs);
-  const pct = isTime ? Math.min(100, mins / plan.minutes * 100) : Math.min(100, read / Math.max(1, d.count) * 100);
+  const pct = isTime && !behind ? Math.min(100, mins / plan.minutes * 100) : Math.min(100, read / Math.max(1, goalN) * 100);
   const fg = featured ? '#fff' : 'var(--ink)', sub = featured ? 'rgba(255,255,255,0.85)' : 'var(--ink-2)';
   const btn = (solid) => featured ? featBtn(solid) : {
     ...featBtn(solid), background: solid ? 'var(--ink)' : 'transparent', color: solid ? 'var(--cream)' : 'var(--ink)', border: solid ? 'none' : '1.5px solid var(--line)',
   };
   return (
-    <div key={done ? 'done' : 'open'} style={{ borderRadius: 'var(--card-radius)', background: featured ? 'var(--sage)' : 'var(--surface)', border: featured ? 'none' : '1px solid var(--line)', color: fg, padding: 16, marginBottom: 12, animation: done ? 'pop .4s cubic-bezier(.2,1.3,.4,1)' : 'none' }}>
+    <TapCard key={done ? 'done' : 'open'} onClick={onRead} style={{ borderRadius: 'var(--card-radius)', background: featured ? 'var(--sage)' : 'var(--surface)', border: featured ? 'none' : '1px solid var(--line)', color: fg, padding: 16, marginBottom: 12, animation: done ? 'pop .4s cubic-bezier(.2,1.3,.4,1)' : 'none' }}>
       <div style={{ display: 'flex', gap: 16 }}>
-      <button onClick={onPlan} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', borderRadius: 8, alignSelf: 'flex-start' }}>
-        <BookCover book={book} w={featured ? 76 : 60} radius={8} style={{ boxShadow: 'none' }} />
-      </button>
+      <BookCover book={book} w={featured ? 76 : 60} radius={8} style={{ boxShadow: 'none', alignSelf: 'flex-start' }} />
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: done && !featured ? 'var(--ok)' : sub, fontWeight: done && !featured ? 600 : 400, display: 'flex', alignItems: 'center', gap: 4 }}>
-          {done && <Icon name="check" size={14} weight="bold" />}{done ? 'Done for today' : `Today · Day ${plan.day} of ${plan.days}`}
-        </div>
+        {behind ? (
+          <span style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 4, height: 22, padding: '0 8px', borderRadius: 999, fontFamily: 'var(--font-ui)', fontSize: 12, fontWeight: 600,
+            background: featured ? 'rgba(255,255,255,0.18)' : 'var(--amber-soft)', color: featured ? '#fff' : 'var(--amber)' }}>
+            <Icon name="clock" size={12} weight="bold" />{behind.days} day{behind.days === 1 ? '' : 's'} behind
+          </span>
+        ) : (
+          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: done && !featured ? 'var(--ok)' : sub, fontWeight: done && !featured ? 600 : 400, display: 'flex', alignItems: 'center', gap: 4 }}>
+            {done && <Icon name="check" size={14} weight="bold" />}{done ? 'Done for today' : `Today · Day ${plan.day} of ${plan.days}`}
+          </div>
+        )}
         <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: featured ? 21 : 18, letterSpacing: -0.3, lineHeight: 1.15, marginTop: 4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-          {done ? 'All caught up' : isTime ? `Read ${plan.minutes} minutes` : plan.goalType === 'chapters' && ch ? ch : `Read ${d.count} page${d.count === 1 ? "" : "s"}`}
+          {behind ? `Catch up ${behind.pages} page${behind.pages === 1 ? '' : 's'}` : done ? 'All caught up' : isTime ? `Read ${plan.minutes} minutes` : plan.goalType === 'chapters' && ch ? ch : `Read ${d.count} page${d.count === 1 ? "" : "s"}`}
         </div>
-        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: sub, marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{plan.title} &middot; p. {d.from}&ndash;{d.to}</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: sub, marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{plan.title} &middot; p. {behind ? behind.from : d.from}&ndash;{behind ? behind.to : d.to}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
           <div style={{ flex: 1 }}><ProgressBar value={pct} height={5} track={featured ? 'rgba(255,255,255,0.25)' : 'var(--track-off)'} fill={featured ? '#fff' : 'var(--sage)'} /></div>
-          <span style={{ fontFamily: 'var(--font-ui)', fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{isTime ? `${mins}/${plan.minutes} min` : `${read}/${d.count}`}</span>
+          <span style={{ fontFamily: 'var(--font-ui)', fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{isTime && !behind ? `${mins}/${plan.minutes} min` : `${read}/${goalN}`}</span>
         </div>
-        {done && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: sub, marginTop: 4 }}>Day {plan.day} next{isTime ? '' : ` · ${d.count} pages`}{read > 0 ? ' · reading ahead' : ''}</div>}
+        {done && !behind && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: sub, marginTop: 4 }}>Day {plan.day} next{isTime ? '' : ` · ${d.count} pages`}{read > 0 ? ' · reading ahead' : ''}</div>}
       </div>
       </div>
       {/* actions: full width under the book, so long labels never run past the card */}
       <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-        <button onClick={onRead} style={{ ...btn(true), ...cardBtn }}>{s.hasPdf ? (done ? 'Read ahead' : read > 0 ? 'Keep reading' : 'Start reading') : 'Log pages'}</button>
-        <button onClick={onPlan} style={{ ...btn(false), ...cardBtn }}>View plan</button>
+        <button onClick={stop(onRead)} style={{ ...btn(true), ...cardBtn }}>{s.hasPdf ? (behind ? 'Catch up' : done ? 'Read ahead' : read > 0 ? 'Keep reading' : 'Start reading') : 'Log pages'}</button>
+        <button onClick={stop(onPlan)} style={{ ...btn(false), ...cardBtn }}>View plan</button>
       </div>
-    </div>
+    </TapCard>
+  );
+}
+// A card that opens the book's reading when tapped anywhere; its buttons do their own thing.
+const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
+function TapCard({ onClick, style, children }) {
+  const [press, setPress] = React.useState(false);
+  return (
+    <div role="button" onClick={onClick} onPointerDown={(e) => { if (!e.target.closest('button')) setPress(true); }} onPointerUp={() => setPress(false)} onPointerLeave={() => setPress(false)} onPointerCancel={() => setPress(false)}
+      style={{ cursor: 'pointer', transform: press ? 'scale(0.985)' : 'none', transition: 'transform .14s', ...style }}>{children}</div>
   );
 }
 
@@ -139,16 +155,15 @@ function FreeCard({ ctx, b, featured, onRead, onOpen, onPlan }) {
   const s = b.snap || {};
   const total = Math.max(1, b.pages || 1);
   const readN = (s.readPages || []).length;
-  const pct = Math.min(100, Math.round(((b.pdf ? readN : b.page) / total) * 100));
+  const readP = Math.min(total, b.pdf ? readN : b.page);
+  const pct = Math.min(100, Math.round((readP / total) * 100));
   const today = bookPagesToday(ctx, b.id);
   const fg = featured ? '#fff' : 'var(--ink)', sub = featured ? 'rgba(255,255,255,0.85)' : 'var(--ink-2)';
   const btn = (solid) => featured ? featBtn(solid) : { ...featBtn(solid), background: solid ? 'var(--ink)' : 'transparent', color: solid ? 'var(--cream)' : 'var(--ink)', border: solid ? 'none' : '1.5px solid var(--line)' };
   return (
-    <div style={{ borderRadius: 'var(--card-radius)', background: featured ? 'var(--sage)' : 'var(--surface)', border: featured ? 'none' : '1px solid var(--line)', color: fg, padding: 16, marginBottom: 12 }}>
+    <TapCard onClick={onRead} style={{ borderRadius: 'var(--card-radius)', background: featured ? 'var(--sage)' : 'var(--surface)', border: featured ? 'none' : '1px solid var(--line)', color: fg, padding: 16, marginBottom: 12 }}>
       <div style={{ display: 'flex', gap: 16 }}>
-      <button onClick={onOpen} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', borderRadius: 8, alignSelf: 'flex-start' }}>
-        <BookCover book={b} w={featured ? 76 : 60} radius={8} style={{ boxShadow: 'none' }} />
-      </button>
+      <BookCover book={b} w={featured ? 76 : 60} radius={8} style={{ boxShadow: 'none', alignSelf: 'flex-start' }} />
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: today ? (featured ? '#fff' : 'var(--ok)') : sub, fontWeight: today ? 600 : 400, display: 'flex', alignItems: 'center', gap: 4 }}>
           {today > 0 && <Icon name="check" size={14} weight="bold" />}{today > 0 ? `${today} page${today === 1 ? '' : 's'} today` : 'Reading · no plan'}
@@ -157,15 +172,15 @@ function FreeCard({ ctx, b, featured, onRead, onOpen, onPlan }) {
         <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: sub, marginTop: 4 }}>Page {Math.max(1, s.page || 1)} of {total}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
           <div style={{ flex: 1 }}><ProgressBar value={pct} height={5} track={featured ? 'rgba(255,255,255,0.25)' : 'var(--track-off)'} fill={featured ? '#fff' : 'var(--ink)'} /></div>
-          <span style={{ fontFamily: 'var(--font-ui)', fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{pct}%</span>
+          <span style={{ fontFamily: 'var(--font-ui)', fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{readP}/{total}</span>
         </div>
       </div>
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-        <button onClick={onRead} style={{ ...btn(true), ...cardBtn }}>{b.pdf ? 'Continue reading' : 'Open book'}</button>
-        <button onClick={onPlan} style={{ ...btn(false), ...cardBtn }}>Make a plan</button>
+        <button onClick={stop(onRead)} style={{ ...btn(true), ...cardBtn }}>{b.pdf ? 'Continue reading' : 'Log pages'}</button>
+        <button onClick={stop(onPlan)} style={{ ...btn(false), ...cardBtn }}>Make a plan</button>
       </div>
-    </div>
+    </TapCard>
   );
 }
 

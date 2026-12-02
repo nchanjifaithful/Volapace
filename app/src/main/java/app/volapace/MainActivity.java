@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
 
     ReaderWebView web;
     Library library;
+    final Speaker speaker = new Speaker(this);
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private String pickCb, saveCb, imageCb, textCb;
     private byte[] saveData;
@@ -330,7 +331,7 @@ public class MainActivity extends Activity {
                 if (assets != null) for (int i = 0; i < assets.length(); i++) { String u = assets.getJSONObject(i).optString("browser_download_url"); if (u.endsWith(".apk")) { out.put("apk", u); break; } }
                 out.put("newer", newer(tag, appVersion()));
             } catch (Exception e) {
-                try { out.put("error", "Couldn’t reach GitHub. Check your connection and try again."); } catch (Exception ignored) {}
+                try { out.put("error", "Couldn’t reach our servers. Check your connection and try again."); } catch (Exception ignored) {}
             } finally { if (c != null) c.disconnect(); }
             resolve(cb, out.toString());
         });
@@ -354,6 +355,7 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     private void handleIntent(Intent i) {
         if (i == null) return;
+        if (i.getBooleanExtra("vp_home", false)) { i.removeExtra("vp_home"); js("window.__vpHome && __vpHome()"); return; }
         Uri uri = null;
         if (Intent.ACTION_VIEW.equals(i.getAction())) uri = i.getData();
         else if (Intent.ACTION_SEND.equals(i.getAction())) uri = i.getParcelableExtra(Intent.EXTRA_STREAM);
@@ -406,6 +408,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        speaker.shutdown();
         if (web != null) { web.removeJavascriptInterface("VPNative"); web.destroy(); web = null; }
         super.onDestroy();
     }

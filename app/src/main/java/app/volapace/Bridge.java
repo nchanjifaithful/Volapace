@@ -93,6 +93,13 @@ final class Bridge {
     }
 
     @JavascriptInterface public void setSelectionTools(boolean on) { act.web.selectionTools = on; }
+    // Plain text to the share sheet (selected passages)
+    @JavascriptInterface public void shareText(String text) {
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+        act.runOnUiThread(() -> act.startActivity(Intent.createChooser(send, null)));
+    }
+    @JavascriptInterface public void speak(String text) { act.speaker.speak(text); }
+    @JavascriptInterface public void stopSpeaking() { act.speaker.stop(); }
     @JavascriptInterface public void pickText(String cb) { act.runOnUiThread(() -> act.pickText(cb)); }
     @JavascriptInterface public void setWidget(String json) { StreakWidget.save(act, json); }
     @JavascriptInterface public void pickImage(String cb) { act.runOnUiThread(() -> act.pickImage(cb)); }

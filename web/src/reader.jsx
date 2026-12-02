@@ -90,7 +90,7 @@ function applyImported(entry) {
 }
 
 // Fields that belong to one book (swapped in/out when you switch books)
-const BOOK_FIELDS = ['bookDates', 'paused', 'chPerDay', 'countedPages', 'readPages', 'dayDates', 'restDays', 'planDraft', 'planStartDate', 'searchState', 'fromScan', 'planStart', 'planVer', 'bookId', 'title', 'author', 'pages', 'hasPdf', 'page', 'skip', 'days', 'ppd', 'doneDays', 'mode', 'time', 'remindOn', 'catchUp', 'bookmarks', 'highlights', 'goalType', 'minutes', 'planDays', 'finishedAt', 'pageLook', 'scrollMode', 'vSnap', 'readerZoom', 'draftPrev', 'paperDay'];
+const BOOK_FIELDS = ['bookDates', 'paused', 'chPerDay', 'countedPages', 'readPages', 'dayDates', 'restDays', 'planDraft', 'planStartDate', 'searchState', 'fromScan', 'planStart', 'planVer', 'bookId', 'title', 'author', 'pages', 'hasPdf', 'page', 'skip', 'days', 'ppd', 'doneDays', 'mode', 'time', 'remindOn', 'catchUp', 'bookmarks', 'highlights', 'goalType', 'minutes', 'planDays', 'finishedAt', 'pageLook', 'scrollMode', 'vSnap', 'readerZoom', 'draftPrev', 'paperDay', 'planAnchor'];
 const pickBook = (ctx) => BOOK_FIELDS.reduce((o, k) => (ctx[k] !== undefined ? { ...o, [k]: ctx[k] } : o), {});
 const clearBook = (ctx) => { const c = { ...ctx }; BOOK_FIELDS.forEach(k => delete c[k]); return c; };
 
@@ -252,6 +252,18 @@ function planOf(ctx) {
   return { goalType, minutes, pages, list, reading: n, skipped: pages - n, days, ppd, doneDays, day: Math.min(days, doneDays + 1), fromIdx: d.fromIdx, from: d.from, to: d.to, goal: d.toIdx - d.fromIdx + 1, title: ctx.title || 'Your book', finished, start, sched };
 }
 
+// Where the reader opens. A book with a plan opens at the first page still to read on the day you're
+// on (today, or the next day once today is done); a book without a plan opens where you left off.
+function startPageOf(s) {
+  const last = Math.max(1, s.page || 1);
+  if (!hasPlan(s) || s.finishedAt) return last;
+  const sched = planSchedule(s), i = s.doneDays || 0;
+  if (i >= sched.length) return last;
+  const d = sched[i], rs = readSet(s);
+  for (const p of readingList(s)) if (p >= d.from && !rs.has(p)) return p; // pages already ticked are skipped
+  return d.from;
+}
+
 // Pages ticked as read (a set of page numbers), and how many of a day's pages are ticked
 const readSet = (ctx) => new Set(ctx.readPages || []);
 function readInRange(ctx, from, to) { const s = readSet(ctx); let k = 0; for (const p of readingList(ctx)) { if (p > to) break; if (p >= from && s.has(p)) k++; } return k; }
@@ -297,6 +309,39 @@ function markTodayDone(ctx) {
   return { ...out, doneDays: i + 1, dayDates: { ...(ctx.dayDates || {}), [i]: today }, readPages: [...rs].sort((a, b) => a - b) };
 }
 const todayIsDone = (ctx) => bookDoneToday(ctx);
+
+// ── Falling behind ───────────────────────────────────────────
+// A plan expects one plan day per reading day (rest days aside), counted from its anchor: the day it
+// started, or the last time it was re-planned, resumed or caught up. Reading days that went by without
+// the plan moving on are days behind. Finishing extra days (reading ahead) catches up.
+const doneTodayCount = (s) => Object.values(s.dayDates || {}).filter(v => v === dayISO(TODAY)).length;
+// a fresh anchor: from today, the plan is on track
+const reanchor = (s) => ({ planAnchor: { date: dayISO(TODAY), done: Math.max(0, (s.doneDays || 0) - doneTodayCount(s)) } });
+function readingDaysFrom(fromISO, to, rest) { // reading days d with from <= d <= to
+  const off = new Set(rest || []); if (off.size >= 7) off.clear();
+  const d = new Date(fromISO + 'T00:00:00'); let n = 0;
+  while (d <= to && n < 2000) { if (!off.has(d.getDay())) n++; d.setDate(d.getDate() + 1); }
+  return n;
+}
+// { days, from, to, pages, upTo } or null. days: plan days behind. from–to: the pages to read today to be
+// back on track (the missed days plus today's), pages: how many that is.
+function behindOf(s) {
+  if (!hasPlan(s) || s.paused || s.finishedAt) return null;
+  const a = s.planAnchor || (s.planStartDate ? { date: s.planStartDate, done: 0 } : null); // plans from before anchors
+  if (!a || !a.date) return null;
+  const N = s.days || 1, done = s.doneDays || 0;
+  if (done >= N) return null;
+  const rest = restDaysOf(s);
+  const todayReads = !new Set(rest).has(TODAY.getDay()) || rest.length >= 7;
+  const due = a.done + readingDaysFrom(a.date, shiftDay(TODAY, -1), rest);
+  const pendingToday = todayReads && !bookDoneToday(s) ? 1 : 0;
+  const days = Math.min(N - done, Math.max(0, due + (todayReads ? 1 : 0) - done - pendingToday));
+  if (!days) return null;
+  const sched = planSchedule(s);
+  const upTo = Math.min(N - 1, done + days - 1 + pendingToday);
+  let pages = 0; for (let i = done; i <= upTo; i++) pages += sched[i].count;
+  return { days, from: sched[done].from, to: sched[upTo].to, pages, upTo };
+}
 
 // ── Streak strip ──────────────────────────────────────────────
 function StreakWeek({ ctx, compact, style = {} }) {
@@ -398,7 +443,13 @@ function PdfPage({ doc, n, width, onSize, textLayer, onText }) {
           if (cancelled) return;
           box.innerHTML = '';
           ttask = window.pdfjsLib.renderTextLayer({ textContentSource: tc, container: box, viewport: page.getViewport({ scale }), textDivs: [] });
-          if (ttask.promise) ttask.promise.then(() => { if (!cancelled && onText) onText(box); }).catch(() => {});
+          if (ttask.promise) ttask.promise.then(() => {
+            if (cancelled) return;
+            // as in pdf.js's viewer: while selecting, this block fills the gaps between lines so a drag
+            // doesn't jump to the end of the page (see .vp-selecting in index.html)
+            const end = document.createElement('div'); end.className = 'endOfContent'; box.appendChild(end);
+            if (onText) onText(box);
+          }).catch(() => {});
         });
       }
       if (!thumb && n < doc.numPages) doc.getPage(n + 1); // warm next page (reader only)
@@ -412,10 +463,11 @@ function PdfPage({ doc, n, width, onSize, textLayer, onText }) {
     return () => { cancelled = true; task && task.cancel(); ttask && ttask.cancel && ttask.cancel(); };
   }, [doc, n, width, textLayer]);
   if (!textLayer) return <canvas ref={ref} style={{ display: 'block', background: '#fff' }} />;
+  const press = () => { const b = tl.current; if (!b) return; b.classList.add('vp-press'); const up = () => { b.classList.remove('vp-press'); document.removeEventListener('pointerup', up); }; document.addEventListener('pointerup', up); };
   return (
     <div style={{ position: 'relative' }}>
       <canvas ref={ref} style={{ display: 'block', background: '#fff' }} />
-      <div ref={tl} className="textLayer" />
+      <div ref={tl} className="textLayer" onPointerDown={press} />
     </div>
   );
 }
@@ -574,4 +626,4 @@ function PdfCover({ w, radius = 8, style = {} }) {
 }
 
 Lib.heal();
-Object.assign(window, { PDF_OPTS, chapterCounts, hasPlan, bookDoneToday, booksOn, streakPatch, MiniCover, normTitle, applyImported, planSchedule, readSet, readInRange, todayIsDone, dedupeLibrary, Lib, BOOK_FIELDS, pickBook, clearBook, PAGES_PER_HOUR, SamplePage, SAMPLE_PARA, SAMPLE_CH, PdfCover, PagePicker, parseRanges, compactRanges, readingList, readIdx, ProgressCard, currentBook, bookPage, PdfStore, loadPdfJs, planOf, doneSet, streakCount, markTodayDone, dayISO, StreakWeek, PdfPage });
+Object.assign(window, { behindOf, reanchor, doneTodayCount, startPageOf, PDF_OPTS, chapterCounts, hasPlan, bookDoneToday, booksOn, streakPatch, MiniCover, normTitle, applyImported, planSchedule, readSet, readInRange, todayIsDone, dedupeLibrary, Lib, BOOK_FIELDS, pickBook, clearBook, PAGES_PER_HOUR, SamplePage, SAMPLE_PARA, SAMPLE_CH, PdfCover, PagePicker, parseRanges, compactRanges, readingList, readIdx, ProgressCard, currentBook, bookPage, PdfStore, loadPdfJs, planOf, doneSet, streakCount, markTodayDone, dayISO, StreakWeek, PdfPage });

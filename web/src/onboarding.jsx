@@ -288,7 +288,7 @@ function SummaryScreen({ ctx, update, go, back }) {
       <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 14.5, color: 'var(--ink)', textAlign: 'right' }}>{v}</span>
     </div>
   );
-  const start = () => { update({ planDraft: false, draftPrev: undefined, planStartDate: dayISO(TODAY) }); go('welcome'); };
+  const start = () => { update({ planDraft: false, draftPrev: undefined, planStartDate: dayISO(TODAY), planAnchor: { date: dayISO(TODAY), done: 0 } }); go('welcome'); };
   const firstRead = plan.list[plan.start] || 1, lastRead = plan.list[plan.list.length - 1] || plan.pages;
   return (
     <div style={{ minHeight: '100%', padding: 'calc(var(--sat) + 16px) 20px calc(var(--sab) + 36px)', boxSizing: 'border-box' }}>

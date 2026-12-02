@@ -106,8 +106,22 @@ const Platform = (() => {
       return Promise.resolve(window.confirm(message ? title + '\n\n' + message : title));
     },
     toast(msg) { if (N) N.toast(msg); },
-    // Adds Highlight / Note to Android's text-selection menu while the reader is open.
+    // While the reader is open, Android's own selection menu is hidden; the reader draws its own bar.
     setSelectionTools(on) { if (N && N.setSelectionTools) N.setSelectionTools(!!on); },
+    shareText(text) {
+      if (N && N.shareText) { N.shareText(text); return; }
+      if (navigator.share) navigator.share({ text }).catch(() => {}); else this.copy(text);
+    },
+    // Read aloud with the phone's text-to-speech (the browser's speech synthesis outside the app).
+    // window.__vpSpeech(false) is called when it stops by itself.
+    speak(text) {
+      if (N && N.speak) { N.speak(text); return true; }
+      const ss = window.speechSynthesis; if (!ss) return false;
+      ss.cancel(); const u = new SpeechSynthesisUtterance(text);
+      u.onend = u.onerror = () => window.__vpSpeech && window.__vpSpeech(false);
+      ss.speak(u); return true;
+    },
+    stopSpeaking() { if (N && N.stopSpeaking) N.stopSpeaking(); else if (window.speechSynthesis) window.speechSynthesis.cancel(); },
     // Profile photo: resolves with a small square JPEG data URL, or null.
     pickImage() {
       if (N) return call((id) => N.pickImage(id)).then(r => (r && r.data) || null);

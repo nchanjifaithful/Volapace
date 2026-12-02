@@ -39,6 +39,21 @@ function readingDaysUntil(target, rest) {
 const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const fmt12 = (hm) => { const [h, m] = hm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 
+// Why a plan can't have more days than pages: each day needs at least one page to read.
+function MaxDaysNote({ pages, at, left }) {
+  const cap = Math.min(365, pages);
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 12, padding: '10px 12px', borderRadius: 14, background: at ? 'var(--amber-soft)' : 'var(--fill)', transition: 'background .2s' }}>
+      <Icon name="info" size={16} style={{ color: at ? 'var(--amber)' : 'var(--ink-3)', flexShrink: 0, marginTop: 1 }} />
+      <span style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', lineHeight: 1.4 }}>
+        {pages <= 365
+          ? <>Up to <b style={{ color: 'var(--ink)', fontWeight: 600 }}>{cap} days</b>, one for each {left ? 'page left' : 'page'}. Every day needs at least a page, so {left ? 'the rest of the book' : 'the book'} can&rsquo;t be spread thinner.</>
+          : <>Up to <b style={{ color: 'var(--ink)', fontWeight: 600 }}>365 days</b>. A plan can run for a year at most.</>}
+      </span>
+    </div>
+  );
+}
+
 function NumField({ value, onChange, min, max, suffix }) {
   const [txt, setTxt] = React.useState(String(value));
   React.useEffect(() => setTxt(String(value)), [value]);
@@ -185,6 +200,7 @@ function PaceScreen({ go, back, ctx, update, openModal, closeModal, account = {}
           <input type="range" min={sliderMin} max={sliderMax} value={Math.min(sliderVal, sliderMax)} onChange={e => basis === 'deadline' ? setD(+e.target.value) : basis === 'time' ? setM(+e.target.value) : setP(+e.target.value)}
             className="vol-slider" style={{ position: 'absolute', left: 0, right: 0, width: '100%', margin: 0 }} />
         </div>}
+        {basis === 'deadline' && <MaxDaysNote pages={pages} at={capD(days) >= Math.min(365, pages)} />}
       </div>
 
       <div style={{ padding: 16, borderRadius: 'var(--card-radius)', border: '1px solid var(--line)', marginBottom: 12 }}>

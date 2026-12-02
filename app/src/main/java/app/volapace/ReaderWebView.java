@@ -9,11 +9,11 @@ import android.view.View;
 import android.webkit.WebView;
 
 /**
- * A WebView whose text-selection menu (Copy, Share, Select all…) also offers Highlight and Note
- * while the reader is open, so there is one menu instead of Android's and the app's competing.
+ * A WebView that hides Android's own text-selection menu while the reader is open. The selection
+ * handles stay native; the reader draws its own bar (Highlight, Copy, Note, Select all, Share,
+ * Read aloud) above the selection, so there's one menu in the app's style instead of two.
  */
 final class ReaderWebView extends WebView {
-    private static final int ID_HIGHLIGHT = 0x7f0f0001, ID_NOTE = 0x7f0f0002;
     volatile boolean selectionTools;
 
     ReaderWebView(Context c) { super(c); }
@@ -25,22 +25,20 @@ final class ReaderWebView extends WebView {
         return super.startActionMode(selectionTools ? wrap(cb) : cb);
     }
 
+    // Keep the selection mode (and its handles) but with an empty menu, so no toolbar is drawn
     private ActionMode.Callback wrap(ActionMode.Callback cb) {
         return new ActionMode.Callback2() {
             @Override public boolean onCreateActionMode(ActionMode mode, Menu menu) {
                 boolean r = cb.onCreateActionMode(mode, menu);
-                menu.add(Menu.NONE, ID_HIGHLIGHT, 0, "Highlight");
-                menu.add(Menu.NONE, ID_NOTE, 1, "Note");
+                menu.clear();
                 return r;
             }
-            @Override public boolean onPrepareActionMode(ActionMode mode, Menu menu) { return cb.onPrepareActionMode(mode, menu); }
-            @Override public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
-                int id = item.getItemId();
-                if (id != ID_HIGHLIGHT && id != ID_NOTE) return cb.onActionItemClicked(mode, item);
-                // read the selection in the page first, then close the menu
-                evaluateJavascript("window.__vpSel && window.__vpSel('" + (id == ID_NOTE ? "note" : "highlight") + "')", r -> mode.finish());
-                return true;
+            @Override public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
+                boolean r = cb.onPrepareActionMode(mode, menu);
+                menu.clear();
+                return r;
             }
+            @Override public boolean onActionItemClicked(ActionMode mode, MenuItem item) { return cb.onActionItemClicked(mode, item); }
             @Override public void onDestroyActionMode(ActionMode mode) { cb.onDestroyActionMode(mode); }
             @Override public void onGetContentRect(ActionMode mode, View view, Rect outRect) {
                 if (cb instanceof ActionMode.Callback2) ((ActionMode.Callback2) cb).onGetContentRect(mode, view, outRect);

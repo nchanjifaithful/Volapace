@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3
+
+- **Know when you're behind.** When reading days go by without finishing their pages, the book's Today card says how many days behind you are and which pages catch you up. Its page shows how that moves your finish date. Catch up by reading, or adjust the plan: spread the missed pages over the days left and keep your finish date, or move the finish date and keep your pages a day. Reminders mention it too.
+- **Tap a card to read.** Tapping anywhere on a book's card on Today opens it.
+- **Opens where you need to read.** A book with a plan opens at the first page still to read today. A book without a plan opens at the last page you read.
+- **Delete a plan** from the book's ⋮ menu. Keep your reading and read on at your own pace, or clear it and start the book fresh.
+- **Clearer Remove book.** Choose whether to keep the PDF on your phone or delete it, then confirm with one button.
+- **Sort your library** by recently opened, date added, reading progress, fewest or most pages, title or author. The library remembers your choice.
+- **Pages read** for books without a plan: "120/350" instead of a percentage.
+- **Why there's a day limit.** Setting the days for a plan explains that each day needs at least a page, so a plan can't have more days than pages.
+- **Opens on Today.** Volapace opens on Today when it starts. Tapping a reminder or the home-screen widget also lands on Today.
+- **A new bar for selected text**, in the app's own style: pick a highlight colour, or Highlight, Copy, Add note, Select all (the whole page), Share and Read aloud. It replaces Android's menu in the reader. Read aloud uses your phone's own voice and shows a Stop button while it reads.
+- **Smoother highlighting.** Highlights are drawn as one clean bar per line instead of overlapping strips, sweep in when you make them, and dragging a selection no longer jumps to the end of the page. Older highlights look cleaner too.
+- **Sort notes** by book or by highlight colour. Notes remembers your choice.
+- **Widget covers.** The streak widget shows the covers of the books you're reading in its top-right corner.
+- **Small things:** "Open with" now shows *Volapace Reader*. The update check says it couldn't reach our servers instead of naming GitHub. Profile lost its extra ⋮ button (Edit does the same). In Display, the description sits above the scrolling options.
+
 ## 1.2
 
 - **Every book is its own.** Each book keeps its own plan, today's reading and pages read. Adding a new book no longer takes over the one you're reading, and finishing one book's day doesn't mark the others done. The streak is shared, and the streak strip shows the covers of the books you read each day.

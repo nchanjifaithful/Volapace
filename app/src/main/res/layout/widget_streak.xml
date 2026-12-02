@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     android:padding="14dp"
     android:background="@drawable/widget_bg">
+
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
 
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
         <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_notification" android:contentDescription="@null" />
@@ -42,3 +46,8 @@
         <TextView android:id="@+id/w_l6" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="center" android:text="" android:textColor="#C8FFFFFF" android:textSize="10sp" />
     </LinearLayout>
 </LinearLayout>
+
+<!-- covers of the books being read, overlapping, in the top-right corner -->
+<ImageView android:id="@+id/w_covers" android:layout_width="wrap_content" android:layout_height="wrap_content"
+    android:layout_gravity="top|end" android:adjustViewBounds="true" android:visibility="gone" android:contentDescription="@null" />
+</FrameLayout>

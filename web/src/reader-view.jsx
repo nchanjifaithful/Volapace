@@ -10,6 +10,33 @@ const HL_COLORS = { yellow: 'rgba(255,214,0,0.45)', green: 'rgba(52,199,89,0.32)
 const HL_SWATCH = { yellow: '#FFD600', green: '#34C759', blue: '#0A84FF', pink: '#FF2D87', red: '#FF2D87' };
 const READ_GREEN = 'var(--ok)'; // the app's one 'done' colour (light/dark aware)
 
+// Selection rectangles (0–1 of the page) → one clean bar per line. A text layer gives a ragged pile of
+// rects (one per span, overlapping, uneven heights) that look striped when drawn; rects on the same line
+// are joined, gaps between words are bridged, and every bar takes the line's full height.
+// aspect = page height / width, so gaps are compared in the same units as the line height.
+function lineRects(rects, aspect = 1.4) {
+  const rs = (rects || []).filter(r => r[2] > 0 && r[3] > 0).map(r => [...r]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  const lines = [];
+  for (const r of rs) {
+    const mid = r[1] + r[3] / 2;
+    const L = lines.find(l => mid > l.top && mid < l.bot && r[3] < (l.bot - l.top) * 2.2 && (l.bot - l.top) < r[3] * 2.2);
+    if (L) { L.items.push(r); L.top = Math.min(L.top, r[1]); L.bot = Math.max(L.bot, r[1] + r[3]); }
+    else lines.push({ top: r[1], bot: r[1] + r[3], items: [r] });
+  }
+  const out = [];
+  for (const l of lines) {
+    const h = l.bot - l.top, gap = h * aspect * 0.9;
+    let cur = null;
+    for (const r of l.items.sort((a, b) => a[0] - b[0])) {
+      if (cur && r[0] <= cur[1] + gap) cur[1] = Math.max(cur[1], r[0] + r[2]);
+      else { if (cur) out.push([cur[0], l.top, cur[1] - cur[0], h]); cur = [r[0], r[0] + r[2]]; }
+    }
+    if (cur) out.push([cur[0], l.top, cur[1] - cur[0], h]);
+  }
+  return out;
+}
+const HL_FRESH = 1500; // a highlight made in the last moment sweeps in
+
 // ── Sheets ──────────────────────────────────────────────────
 function ReaderSheet({ title, onClose, children, right }) {
   return (
@@ -196,9 +223,9 @@ function DisplaySheet({ look, setLook, mode, setMode, snap, setSnap, zoom, setZo
         <SegRow value={mode} onChange={setMode} options={[['vertical', 'Scroll up & down', 'chevronDown'], ['horizontal', 'Swipe left & right', 'arrowRight']]} />
         {mode === 'horizontal' && hint('Swipe left for the next page and right for the previous one, like turning pages in a book.')}
         {mode === 'vertical' && (
-          <div style={{ marginTop: 10 }}>
-            <SegRow value={snap ? 'snap' : 'continuous'} onChange={v => setSnap(v === 'snap')} options={[['continuous', 'Continuous'], ['snap', 'One page at a time']]} />
+          <div>
             {hint(snap ? 'Each scroll settles at the top of a page, so one page fills the screen at a time.' : 'Pages run one after another, and you can stop anywhere, like a long document.')}
+            <div style={{ marginTop: 10 }}><SegRow value={snap ? 'snap' : 'continuous'} onChange={v => setSnap(v === 'snap')} options={[['continuous', 'Continuous'], ['snap', 'One page at a time']]} /></div>
           </div>
         )}
         <div style={{ height: 18 }} />
@@ -310,9 +337,10 @@ function PageView({ n, doc, pw, ph, look, skipped, marked, read, onToggleRead, h
       <div ref={pageRef} className="vp-page" data-page={n} style={{ position: 'relative', width: pw, height: ph, background: '#fff', outline: '1px solid var(--line)', userSelect: 'text', WebkitUserSelect: 'text', scrollSnapAlign: 'start', overflow: 'hidden', isolation: 'isolate', contain: 'layout paint' }}>
         <div style={{ position: 'absolute', inset: 0, filter: PAGE_LOOKS[look] }}>
           {live && doc ? <PdfPage doc={doc} n={n} width={pw} textLayer onText={(box) => { boxRef.current = box; findHits(); }} /> : null}
-          {highlights.map(h => (h.rects || []).map((r, i) => (
-            <div key={h.id + i} onClick={e => { e.stopPropagation(); onHlTap(h); }} style={{ position: 'absolute', left: r[0] * pw, top: r[1] * ph, width: r[2] * pw, height: r[3] * ph, background: HL_COLORS[h.color] || HL_COLORS.yellow, mixBlendMode: 'multiply', borderRadius: 2, zIndex: 3, cursor: 'pointer' }} />
-          )))}
+          {highlights.map(h => { const fresh = Date.now() - (h.at || 0) < HL_FRESH; return lineRects(h.rects, ph / pw).map((r, i) => (
+            <div key={h.id + i} onClick={e => { e.stopPropagation(); onHlTap(h); }} style={{ position: 'absolute', left: r[0] * pw - 1.5, top: r[1] * ph - 1, width: r[2] * pw + 3, height: r[3] * ph + 2, background: HL_COLORS[h.color] || HL_COLORS.yellow, mixBlendMode: 'multiply', borderRadius: 3, zIndex: 3, cursor: 'pointer',
+              transformOrigin: 'left center', animation: fresh ? `hlIn .32s cubic-bezier(.2,.8,.2,1) ${i * 0.06}s both` : 'none' }} />
+          )); })}
         </div>
         {!live && <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-ui)', fontSize: 13, color: '#bbb' }}>{n}</div>}
         {hits.map(({ k, r }, i) => { const on = k === occ; return <div key={'h' + i + (on ? 'on' : '')} data-hit={k} style={{ position: 'absolute', left: r[0] * pw - 1, top: r[1] * ph - 1, width: r[2] * pw + 2, height: r[3] * ph + 2, borderRadius: 3, background: on ? 'rgba(255,196,0,0.42)' : 'rgba(255,214,0,0.22)', outline: on ? '1.5px solid #E5A000' : 'none', zIndex: 4, pointerEvents: 'none', animation: on ? 'hitPulse 1s ease-out 1' : 'none' }} />; })}
@@ -673,27 +701,52 @@ function ReaderScreen({ ctx, update, onBack, hostRef }) {
       .map(([x, y, w, h]) => [Math.max(0, x), Math.max(0, y), Math.min(w, 1 - Math.max(0, x)), Math.min(h, 1 - Math.max(0, y))]);
     if (!rects.length) return null;
     const b = range.getBoundingClientRect();
-    return { page: +pageEl.dataset.page, text: text.slice(0, 600), rects, x: Math.max(110, Math.min(rr.width - 110, (b.left + b.right) / 2 - rr.left)), y: Math.max(130, b.top - rr.top - 10) };
+    const BW = 292, above = b.top - rr.top > 140; // the bar sits above the selection, or below it near the top
+    return { page: +pageEl.dataset.page, text: text.slice(0, 600), full: text, rects: lineRects(rects, pr.height / pr.width),
+      x: Math.max(BW / 2 + 8, Math.min(rr.width - BW / 2 - 8, (b.left + b.right) / 2 - rr.left)),
+      y: above ? b.top - rr.top - 12 : Math.min(rr.height - 116, b.bottom - rr.top + 36), above };
   };
+  // The selection bar follows the selection. Tapping the bar can collapse the selection first (Android),
+  // so a collapse right after a press on the bar keeps the bar until its button has acted.
+  const barPress = React.useRef(0);
   React.useEffect(() => {
-    if (Platform.native) return; // Android shows its own menu with Highlight and Note added
     let t;
-    const on = () => { clearTimeout(t); t = setTimeout(() => setPop(selInfo()), 180); };
+    const on = () => {
+      clearTimeout(t);
+      const s = window.getSelection(), busy = s && !s.isCollapsed;
+      if (rootRef.current) rootRef.current.classList.toggle('vp-selecting', !!busy); // steadier drag selection (see index.html)
+      if (!busy && Date.now() - barPress.current < 700) { t = setTimeout(() => setPop(selInfo()), 750); return; } // let the button act first
+      t = setTimeout(() => setPop(selInfo()), busy ? 160 : 60);
+    };
     document.addEventListener('selectionchange', on);
     return () => { document.removeEventListener('selectionchange', on); clearTimeout(t); };
   }, []);
   const clearSel = () => { const s = window.getSelection(); s && s.removeAllRanges(); setPop(null); };
+  const [hlColor, setHlColorRaw] = React.useState(() => { try { const c = localStorage.getItem('vp_hlcolor'); return HL_KEYS.includes(c) ? c : 'yellow'; } catch (e) { return 'yellow'; } });
+  const setHlColor = (c) => { setHlColorRaw(c); try { localStorage.setItem('vp_hlcolor', c); } catch (e) {} };
   const addHl = (info, color, withNote) => {
     if (!info) return;
     const h = { id: Date.now().toString(36), page: info.page, text: info.text, rects: info.rects, color, note: '', at: Date.now() };
     update({ highlights: [...(ctxRef.current.highlights || []), h] }); clearSel();
+    Platform.vibrate([12]);
     if (withNote) setEditHl(h);
   };
-  const hlRef = React.useRef(); hlRef.current = (action) => addHl(selInfo(), 'yellow', action === 'note');
+  const selectAllOnPage = (n) => {
+    const tl = rootRef.current && rootRef.current.querySelector(`[data-page="${n}"] .textLayer`);
+    if (!tl) return;
+    barPress.current = Date.now();
+    const r = document.createRange(); r.selectNodeContents(tl);
+    const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+    setTimeout(() => setPop(selInfo()), 30);
+  };
+  // read aloud (the phone's text-to-speech); a bar at the top shows while it reads, with Stop
+  const [speaking, setSpeaking] = React.useState(false);
+  const speak = (text) => { if (Platform.speak(text)) setSpeaking(true); else Platform.toast('Read aloud isn\u2019t available here'); clearSel(); };
+  const stopSpeaking = () => { Platform.stopSpeaking(); setSpeaking(false); };
   React.useEffect(() => {
-    window.__vpSel = (action) => hlRef.current(action);
+    window.__vpSpeech = (on) => setSpeaking(!!on);
     Platform.setSelectionTools(true);
-    return () => { delete window.__vpSel; Platform.setSelectionTools(false); };
+    return () => { delete window.__vpSpeech; Platform.setSelectionTools(false); Platform.stopSpeaking(); };
   }, []);
   const newNote = () => { setSheet(null); setEditHl({ id: Date.now().toString(36), page, text: '', rects: [], color: 'yellow', note: '', at: Date.now() }); };
 
@@ -903,12 +956,21 @@ function ReaderScreen({ ctx, update, onBack, hostRef }) {
         )}
       </div>
 
-      {pop && !Platform.native && (
-        <div onPointerDown={e => e.preventDefault()} style={{ position: 'absolute', left: pop.x, top: pop.y, transform: 'translate(-50%, -100%)', zIndex: 7, display: 'flex', alignItems: 'center', gap: 2, padding: 4, borderRadius: 999, background: '#141414', animation: 'pop .18s ease-out' }}>
-          {HL_KEYS.map(c => <button key={c} onClick={() => addHl(pop, c)} aria-label={`Highlight ${c}`} style={{ width: 30, height: 30, borderRadius: 999, border: 'none', cursor: 'pointer', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><span style={{ width: 18, height: 18, borderRadius: 999, background: HL_SWATCH[c] }} /></button>)}
-          <span style={{ width: 1, height: 18, background: 'rgba(255,255,255,0.2)', margin: '0 4px' }} />
-          <button onClick={() => addHl(pop, 'yellow', true)} style={popBtn}><Icon name="edit" size={14} /> Note</button>
-          <button onClick={() => { Platform.copy(pop.text); clearSel(); }} style={popBtn}>Copy</button>
+      {pop && (
+        <SelectionBar pop={pop} color={hlColor} onPress={() => { barPress.current = Date.now(); }}
+          onColor={(c) => { setHlColor(c); addHl(pop, c); }}
+          onHighlight={() => addHl(pop, hlColor)}
+          onCopy={() => { Platform.copy(pop.full); Platform.toast('Copied'); clearSel(); }}
+          onNote={() => addHl(pop, hlColor, true)}
+          onSelectAll={() => selectAllOnPage(pop.page)}
+          onShare={() => { Platform.shareText(`\u201c${pop.full}\u201d\n\n${ctx.title || ''}${ctx.author ? ', ' + ctx.author : ''} (p. ${pop.page})`); clearSel(); }}
+          onSpeak={() => speak(pop.full)} />
+      )}
+      {speaking && (
+        <div style={{ position: 'absolute', left: '50%', top: 'calc(var(--sat) + 64px)', transform: 'translateX(-50%)', zIndex: 7, display: 'flex', alignItems: 'center', gap: 10, padding: '6px 6px 6px 14px', borderRadius: 999, background: 'var(--ink)', color: 'var(--cream)', animation: 'pop .2s ease-out', whiteSpace: 'nowrap' }}>
+          <span className="vp-wave" aria-hidden="true"><i /><i /><i /></span>
+          <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13.5 }}>Reading aloud</span>
+          <button onClick={stopSpeaking} style={{ height: 30, padding: '0 12px', borderRadius: 999, border: 'none', background: 'var(--cream)', color: 'var(--ink)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}><Icon name="stop" size={12} weight="bold" />Stop</button>
         </div>
       )}
 
@@ -976,6 +1038,42 @@ function ReaderScreen({ ctx, update, onBack, hostRef }) {
 }
 const zBtn = { width: 30, height: 30, borderRadius: 999, border: 'none', background: 'none', cursor: 'pointer', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 };
 const navBtn = { height: 40, padding: '0 14px', borderRadius: 999, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13.5, flexShrink: 0 };
+// The bar over selected text: highlight colours on top (a tap highlights in that colour), then the
+// actions, each an icon with its name. Same look as the app's cards: surface, hairline border, pills.
+function SelectionBar({ pop, color, onPress, onColor, onHighlight, onCopy, onNote, onSelectAll, onShare, onSpeak }) {
+  const acts = [
+    ['highlighter', 'Highlight', onHighlight, true],
+    ['copy', 'Copy', onCopy],
+    ['note', 'Add note', onNote],
+    ['selectAll', 'Select all', onSelectAll],
+    ['share', 'Share', onShare],
+    ['speaker', 'Read aloud', onSpeak],
+  ];
+  return (
+    <div role="toolbar" aria-label="Selected text" onPointerDown={(e) => { onPress(); e.preventDefault(); }} onMouseDown={(e) => e.preventDefault()}
+      style={{ position: 'absolute', left: pop.x, top: pop.y, transform: `translate(-50%, ${pop.above ? '-100%' : '0'})`, zIndex: 7, width: 292, boxSizing: 'border-box', padding: '6px 4px 4px', borderRadius: 18,
+        '--sel-from': pop.above ? '-100%' : '0', background: 'var(--surface)', border: '1px solid var(--line)', boxShadow: 'var(--shadow-float)', animation: 'selIn .2s cubic-bezier(.2,.9,.3,1.2)', transformOrigin: pop.above ? 'bottom center' : 'top center', userSelect: 'none', WebkitUserSelect: 'none' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, paddingBottom: 4, borderBottom: '1px solid var(--line)', margin: '0 6px' }}>
+        <span style={{ fontFamily: 'var(--font-ui)', fontSize: 11.5, fontWeight: 500, color: 'var(--ink-2)', marginRight: 2 }}>Colour</span>
+        {HL_KEYS.map(c => (
+          <button key={c} onClick={() => onColor(c)} aria-label={`Highlight ${c}`} aria-pressed={c === color}
+            style={{ width: 28, height: 28, borderRadius: 999, border: 'none', padding: 0, cursor: 'pointer', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <span style={{ width: 18, height: 18, borderRadius: 999, background: HL_SWATCH[c], boxShadow: c === color ? '0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink)' : 'inset 0 0 0 1px rgba(0,0,0,0.08)', transition: 'box-shadow .15s' }} />
+          </button>
+        ))}
+      </div>
+      <div style={{ display: 'flex', marginTop: 2 }}>
+        {acts.map(([ic, l, fn, hl]) => (
+          <button key={l} onClick={fn} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '4px 0 2px', border: 'none', borderRadius: 12, background: 'none', cursor: 'pointer', color: 'var(--ink)' }}>
+            <span style={{ width: 30, height: 30, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: hl ? HL_COLORS[color] : 'var(--fill)' }}><Icon name={ic} size={16} /></span>
+            <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 9.5, color: 'var(--ink-2)', whiteSpace: 'nowrap' }}>{l}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const popBtn = { height: 30, padding: '0 10px', borderRadius: 999, border: 'none', cursor: 'pointer', background: 'none', color: '#fff', display: 'flex', alignItems: 'center', gap: 4, fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13 };
 
 Object.assign(window, { ReaderScreen, HL_SWATCH, HL_KEYS, READ_GREEN });

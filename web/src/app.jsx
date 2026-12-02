@@ -9,7 +9,7 @@ const FULL = ['reader', 'intro', 'welcome', 'streak']; // screens that fill the 
 
 // A plan being set up (Pace → Reminders → Summary) is a draft until Start. Leaving the setup without
 // starting puts the book back exactly as it was: no plan if it had none, or its old plan.
-const PLAN_KEYS = ['days', 'ppd', 'doneDays', 'goalType', 'chPerDay', 'minutes', 'mode', 'restDays', 'planStart', 'planVer', 'planDays', 'dayDates', 'skip', 'finishedAt', 'paused', 'planStartDate', 'page'];
+const PLAN_KEYS = ['days', 'ppd', 'doneDays', 'goalType', 'chPerDay', 'minutes', 'mode', 'restDays', 'planStart', 'planVer', 'planDays', 'dayDates', 'skip', 'finishedAt', 'paused', 'planStartDate', 'planAnchor', 'page'];
 const SETUP = ['pace', 'reminders', 'summary', 'welcome'];
 function endDraft(c) {
   if (!c.planDraft) return c;
@@ -21,13 +21,10 @@ const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); 
 
 function App() {
   const [ctx, setCtx] = React.useState(() => endDraft(readJSON('vp_ctx', {}))); // the app never reopens inside a plan setup
+  // A fresh start always opens on Today (or the first steps, before there's anything to read)
   const [screen, setScreen] = React.useState(() => {
-    const s = localStorage.getItem('vp_screen');
-    const c = readJSON('vp_ctx', {});
     if (!localStorage.getItem('vp_intro')) return 'intro';
-    if (s === 'reader' && !c.hasPdf) return 'today';
-    if (VALID.includes(s) && !['scan', 'pace', 'summary', 'welcome', 'intro', 'hello'].includes(s) && !(s === 'reminders' && c.planDraft)) return s;
-    return Lib.list().length || c.days ? 'today' : 'upload';
+    return Lib.list().length || readJSON('vp_ctx', {}).days ? 'today' : 'upload';
   });
   const [themeMode, setThemeMode] = React.useState(() => localStorage.getItem('vp_theme') || 'system');
   const [account, setAccountRaw] = React.useState(() => ({ name: '', email: '', since: '', ...readJSON('vp_account', {}) }));
@@ -41,7 +38,6 @@ function App() {
   const scrollRef = React.useRef(null);
   const ctxRef = React.useRef(ctx); ctxRef.current = ctx;
 
-  React.useEffect(() => { try { localStorage.setItem('vp_screen', screen); } catch (e) {} }, [screen]);
   React.useEffect(() => { writeJSON('vp_ctx', ctx); }, [ctx]);
   React.useEffect(() => { try { localStorage.setItem('vp_theme', themeMode); } catch (e) {} }, [themeMode]);
   const setAccount = (a) => { setAccountRaw(a); writeJSON('vp_account', a); };
@@ -117,8 +113,13 @@ function App() {
   // openBook(entry, page)      -> the reader at that page
   // openBook(entry, 0, 'reader' | 'pace')
   const openBook = (entry, atPage, to) => {
-    selectBook(entry, atPage ? { page: atPage } : {});
     const target = to || (atPage ? 'reader' : 'book');
+    // the reader opens where there's reading to do: today's first unread page, or where you left off
+    if (!atPage && target === 'reader' && !entry.paper) {
+      const c = ctxRef.current;
+      atPage = startPageOf(entry.id === c.bookId ? c : endDraft({ pages: entry.pages, ...(entry.snap || {}) }));
+    }
+    selectBook(entry, atPage ? { page: atPage } : {});
     const from = TABS.includes(screen) || screen === 'book' ? screen : 'library';
     if (target === 'pace') { paceFrom.current = from; navigate('pace'); return; }
     prevRef.current = from === 'book' && target === 'book' ? 'today' : from;
@@ -167,13 +168,24 @@ function App() {
     const n = notifyOf(ctx), q = quietOf(ctx);
     const active = activeBooks(ctx);
     const first = active[0];
+    const late = first && behindOf(first.s);
     const text = !first ? 'A few pages a day adds up. Pick up where you left off.'
+      : late ? `You're ${late.days} day${late.days === 1 ? '' : 's'} behind on ${first.plan.title}. Read pages ${late.from}–${late.to} to catch up.`
       : (first.plan.goalType === 'time' ? `Read ${first.plan.minutes} minutes of ${first.plan.title}` : `Read pages ${first.plan.from}–${first.plan.to} of ${first.plan.title}`) + (active.length > 1 ? `, plus ${active.length - 1} more book${active.length > 2 ? 's' : ''}.` : ' today.');
     const done = [...doneSet(ctx)].sort();
     Platform.setReminder({ on: !!n.on && (active.length > 0 || Lib.list().length > 0), time: n.time, rescueTime: n.rescueTime, rescue: !!n.rescue && streakCount(doneSet(ctx)) > 0, text,
       lastDone: done[done.length - 1] || '', quiet: q.on ? { from: q.from, to: q.to, days: Object.keys(q.days).filter(d => q.days[d]) } : null });
-    Platform.setWidget({ days: done.slice(-400), book: first ? first.plan.title : '' });
-  }, [ctx.notify, ctx.quiet, ctx.doneDates, ctx.bookId, ctx.days, ctx.doneDays, ctx.finishedAt]);
+    // the covers of the books being read (plans first), for the top-right of the widget
+    const reading = [...active.map(b => b.entry), ...freeBooks(ctx, new Set(active.map(b => b.entry.id))).map(b => b.entry)].slice(0, 3);
+    Platform.setWidget({ days: done.slice(-400), book: first ? first.plan.title : '', covers: reading.map(e => ({ id: e.id, title: e.title || '', paper: !!e.paper })) });
+  }, [ctx.notify, ctx.quiet, ctx.doneDates, ctx.bookId, ctx.days, ctx.doneDays, ctx.finishedAt, ctx.paused, ctx.planDraft]);
+
+  // Tapping a reminder or the home-screen widget lands on Today
+  window.__vpHome = () => {
+    if (!localStorage.getItem('vp_intro') || ONBOARD.includes(screen) && screen !== 'upload') return;
+    if (modal) closeModal();
+    if (screen !== 'today') navigate('today');
+  };
 
   // ── Android back button ──
   window.__vpBack = () => {
