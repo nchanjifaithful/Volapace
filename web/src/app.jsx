@@ -7,11 +7,20 @@ const PUSHED = ['book', 'reader', 'streak'];
 const VALID = [...ONBOARD, ...TABS, ...PUSHED];
 const FULL = ['reader', 'intro', 'welcome', 'streak']; // screens that fill the viewport exactly
 
+// A plan being set up (Pace → Reminders → Summary) is a draft until Start. Leaving the setup without
+// starting puts the book back exactly as it was: no plan if it had none, or its old plan.
+const PLAN_KEYS = ['days', 'ppd', 'doneDays', 'goalType', 'chPerDay', 'minutes', 'mode', 'restDays', 'planStart', 'planVer', 'planDays', 'dayDates', 'skip', 'finishedAt', 'paused', 'planStartDate', 'page'];
+const SETUP = ['pace', 'reminders', 'summary', 'welcome'];
+function endDraft(c) {
+  if (!c.planDraft) return c;
+  const n = { ...c }; PLAN_KEYS.forEach(k => delete n[k]); delete n.planDraft; delete n.draftPrev;
+  return { ...n, ...(c.draftPrev || {}) };
+}
 const readJSON = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
 const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
 function App() {
-  const [ctx, setCtx] = React.useState(() => readJSON('vp_ctx', {}));
+  const [ctx, setCtx] = React.useState(() => endDraft(readJSON('vp_ctx', {}))); // the app never reopens inside a plan setup
   const [screen, setScreen] = React.useState(() => {
     const s = localStorage.getItem('vp_screen');
     const c = readJSON('vp_ctx', {});
@@ -54,11 +63,14 @@ function App() {
   // ── navigation ──
   const navigate = (next, data) => {
     if (data) setCtx(c => applyHistory(c, data));
+    if (!SETUP.includes(next)) setCtx(c => (c.planDraft ? endDraft(c) : c));
     setModal(null); setLibSel(null);
     setAnim('out');
     setTimeout(() => { setScreen(next); setAnim('in'); if (scrollRef.current) scrollRef.current.scrollTop = 0; }, 160);
   };
   const go = (next, data) => {
+    // entering the plan setup: remember the book's plan as it is now, to put back if the setup is left
+    if (data && data.planDraft && !ctxRef.current.planDraft) { const c = ctxRef.current; data = { ...data, draftPrev: PLAN_KEYS.reduce((o, k) => (c[k] !== undefined ? { ...o, [k]: c[k] } : o), {}) }; }
     if (next === 'reader' && !(data ? { ...ctxRef.current, ...data } : ctxRef.current).hasPdf) next = 'book';
     if (PUSHED.includes(next) || next === 'upload' || (next === 'reminders' && !ctxRef.current.planDraft && !(data && data.planDraft))) prevRef.current = TABS.includes(screen) || screen === 'book' ? screen : prevRef.current || 'today';
     navigate(next, data);
@@ -76,9 +88,9 @@ function App() {
 
   // keep each book's progress snapshot in the library (batched, so reading and scrolling stay smooth)
   const snapT = React.useRef(null);
-  const flushSnap = () => {
+  const flushSnap = (leaving) => {
     clearTimeout(snapT.current); snapT.current = null;
-    const c = ctxRef.current; const e = c.bookId ? Lib.get(c.bookId) : null;
+    const c = leaving ? endDraft(ctxRef.current) : ctxRef.current; const e = c.bookId ? Lib.get(c.bookId) : null;
     if (e && (!c.pages || !e.pages || c.pages === e.pages)) Lib.upsert({ id: c.bookId, snap: pickBook(c), lastOpened: Date.now(), ...(c.finishedAt ? { finishedAt: c.finishedAt } : {}) });
   };
   React.useEffect(() => { clearTimeout(snapT.current); snapT.current = setTimeout(flushSnap, 500); }, [ctx]);
@@ -89,15 +101,14 @@ function App() {
     const c = ctxRef.current; const e = c.bookId && Lib.get(c.bookId);
     if (e && e.metaTitle && (e.title !== c.title || (e.author || '') !== (c.author || ''))) setCtx(x => x.bookId === e.id ? { ...x, title: e.title, author: e.author || '' } : x);
   }; fix(); return Lib.subscribe(fix); }, [ctx.bookId]);
-  const startBook = (data) => { flushSnap(); paceFrom.current = data.fromScan ? 'scan' : 'upload'; setCtx(c => ({ ...clearBook(c), ...data })); navigate('pace'); };
+  const startBook = (data) => { flushSnap(true); paceFrom.current = data.fromScan ? 'scan' : 'upload'; setCtx(c => ({ ...clearBook(c), ...data })); navigate('pace'); };
   // Make a book the open one. Every book keeps its own pages, plan and notes (its snapshot);
   // only the streak, settings and history are shared.
   const selectBook = (entry, extra = {}) => {
     const c = ctxRef.current;
     if (entry.id === c.bookId) { if (Object.keys(extra).length) setCtx(x => ({ ...x, ...extra })); return; }
-    flushSnap();
-    const snap = { ...(entry.snap || {}) };
-    if (snap.planDraft) { delete snap.days; delete snap.planDraft; delete snap.planDays; } // an unfinished setup isn't a plan
+    flushSnap(true);
+    const snap = endDraft({ ...(entry.snap || {}) }); // an unfinished setup isn't a plan
     const base = { pages: entry.pages || snap.pages, page: 1, doneDays: 0, ...snap };
     setCtx(x => ({ ...clearBook(x), ...base, title: entry.title, author: entry.author || '', hasPdf: !entry.paper, bookId: entry.id, ...extra }));
     if (!entry.paper) PdfStore.openId(entry.id).catch(() => {});
@@ -118,19 +129,29 @@ function App() {
   const jump = (s) => navigate(s);
   const restart = () => { setCtx(c => clearBook(c)); navigate('upload'); };
 
-  const openModal = (node) => setModal(node);
-  const closeModal = () => setModal(null);
+  // onDismiss runs when the sheet is closed without choosing (backdrop tap, Back)
+  const modalDismiss = React.useRef(null);
+  const openModal = (node, onDismiss) => { modalDismiss.current = onDismiss || null; setModal(node); };
+  const closeModal = () => { const f = modalDismiss.current; modalDismiss.current = null; setModal(null); if (f) f(); };
+  const settleModal = () => { modalDismiss.current = null; setModal(null); }; // a choice was made
 
   // ── library: folder index, Android "Open with", resume, day change ──
   React.useEffect(() => {
     Lib.heal();
-    const take = async () => {
-      const inc = Platform.takeIncoming();
+    // A PDF opened with Volapace from another app. The shell has already copied it into the books
+    // folder; a book that was already there just opens, a new one asks first (Not now removes the copy).
+    const take = async (given) => {
+      const inc = given || Platform.takeIncoming();
       if (!inc) return;
       await Lib.sync();
-      const e = Lib.get(inc.id);
-      if (e) openBook(e);
+      const e = Lib.get(inc.id) || (given ? { id: inc.id, title: inc.title || 'Book', pages: inc.pages || 0 } : null);
+      if (!e) return;
+      if (inc.existed && !e.hidden) { openBook(e); return; }
+      const decline = () => { if (inc.existed) Lib.hide(e.id); else Lib.remove(e.id).catch(() => {}); };
+      openModal(<IncomingSheet entry={e} onAdd={() => { settleModal(); if (e.hidden) Lib.upsert({ id: e.id, hidden: false }); openBook(Lib.get(e.id) || e); }}
+        onCancel={() => { settleModal(); decline(); }} />, decline);
     };
+    if (!Platform.native) window.__vpIncoming = take; // browser testing
     Lib.sync().then(take);
     if (ctxRef.current.hasPdf && ctxRef.current.bookId) PdfStore.openId(ctxRef.current.bookId).catch(() => {});
     const un1 = Platform.onLibrary(() => Lib.sync());
@@ -156,7 +177,7 @@ function App() {
 
   // ── Android back button ──
   window.__vpBack = () => {
-    if (modal) { setModal(null); return true; }
+    if (modal) { closeModal(); return true; }
     if (libSel) { setLibSel(null); return true; }
     if (PUSHED.includes(screen)) { bookBack(); return true; }
     if (['pace', 'scan', 'reminders', 'summary'].includes(screen)) { back(); return true; }
@@ -213,7 +234,7 @@ function App() {
       {(screen === 'today' || screen === 'library') && !modal && !libSel && (
 
         <button onClick={() => go('upload')} aria-label="Add a book" style={{ position: 'fixed', right: 20, bottom: 'calc(var(--sab) + 86px)', zIndex: 50, width: 58, height: 58, borderRadius: 999, border: 'none', cursor: 'pointer', background: 'var(--ink)', color: 'var(--cream)', display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'pop .3s cubic-bezier(.2,1.3,.4,1)' }}>
-          <Icon name="plus" size={26} stroke={2.2} />
+          <Icon name="plus" size={24} weight="bold" />
         </button>
       )}
       {splash && <AppSplash onDone={() => setSplash(false)} />}

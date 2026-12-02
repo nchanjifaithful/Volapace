@@ -1,7 +1,7 @@
 // screens4.jsx — Today (home) + Progress (analytics)
 
 const H1 = { fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 30, color: 'var(--ink)', margin: 0, letterSpacing: -0.6, lineHeight: 1.1 };
-const SCREEN_PAD = { minHeight: '100%', padding: 'calc(var(--sat) + 12px) 22px calc(var(--sab) + 120px)', boxSizing: 'border-box' };
+const SCREEN_PAD = { minHeight: '100%', padding: 'calc(var(--sat) + 12px) 20px calc(var(--sab) + 120px)', boxSizing: 'border-box' };
 
 // Books with a live plan that aren't finished or paused. Each has its own day and its own progress;
 // only the streak is shared.
@@ -19,36 +19,53 @@ function activeBooks(ctx) {
   return out.sort((a, b) => (b.cur - a.cur) || ((b.entry.lastOpened || b.entry.addedAt || 0) - (a.entry.lastOpened || a.entry.addedAt || 0)));
 }
 
+// Books being read without a plan (started, not finished): they show their progress, not a plan.
+function freeBooks(ctx, skip) {
+  return Lib.visible().filter(e => !skip.has(e.id)).map(e => entryBook(e, ctx))
+    .filter(b => b.status === 'active' && !b.planned)
+    .sort((a, b) => (b.id === ctx.bookId) - (a.id === ctx.bookId) || (b.entry.lastOpened || 0) - (a.entry.lastOpened || 0));
+}
+// Pages first ticked (or logged) in one book today
+const bookPagesToday = (ctx, id) => { const x = logDay(ctx, dayISO(TODAY)); return (x && x.bp && x.bp[id]) || 0; };
+
 function TodayScreen({ go, hostRef, ctx = {}, update, account, openBook }) {
   const lib = useLib();
   const active = activeBooks(ctx);
-  const ids = new Set(active.map(b => b.entry.id));
+  const free = freeBooks(ctx, new Set(active.map(b => b.entry.id)));
+  const ids = new Set([...active.map(b => b.entry.id), ...free.map(b => b.id)]);
   const finished = ctx.bookId && ctx.finishedAt;
   return (
     <div style={{ ...SCREEN_PAD, paddingBottom: 'calc(var(--sab) + 170px)' }}>
       <TodayHeader go={go} account={account} />
       {lib.length > 0 && <SearchBar placeholder="Search your library" onClick={() => go('library')} style={{ marginBottom: 16 }} />}
 
-      {active.length === 0 ? (
+      {active.length === 0 && free.length === 0 ? (
         <div style={{ borderRadius: 'var(--card-radius)', background: 'var(--sage)', color: '#fff', padding: 20, marginBottom: 12 }}>
           <div style={{ width: 48, height: 48, borderRadius: 999, background: 'rgba(255,255,255,0.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}><Icon name={finished ? 'check' : 'book'} size={24} /></div>
           <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 21, letterSpacing: -0.3, lineHeight: 1.15 }}>{finished ? 'Book finished. What’s next?' : lib.length ? 'Pick a book to plan' : 'Start your first reading plan'}</div>
           <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, opacity: 0.85, marginTop: 6, lineHeight: 1.4 }}>Add a PDF or a paper book, set a pace, and Volapace turns it into a few pages a day.</div>
-          <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+          <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
             <button onClick={() => go('upload')} style={featBtn(true)}>Add a book</button>
             {lib.length > 0 && <button onClick={() => go('library')} style={featBtn(false)}>Open library</button>}
           </div>
         </div>
       ) : active.map((b, i) => (
         <React.Fragment key={b.entry.id}>
-          {i === 1 && <SectionHead title="Also today" style={{ marginTop: 22 }} />}
+          {i === 1 && <SectionHead title="Also today" style={{ marginTop: 8 }} />}
           <TodayCard ctx={ctx} b={b} featured={i === 0}
             onRead={() => openBook(b.entry, 0, b.entry.paper ? 'book' : 'reader')}
             onPlan={() => openBook(b.entry)} />
         </React.Fragment>
       ))}
+      {free.length > 0 && active.length > 0 && <SectionHead title="Reading without a plan" style={{ marginTop: 8 }} />}
+      {free.map((b, i) => (
+        <FreeCard key={b.id} ctx={ctx} b={b} featured={active.length === 0 && i === 0}
+          onRead={() => openBook(b.entry, 0, b.paper ? 'book' : 'reader')}
+          onOpen={() => openBook(b.entry)}
+          onPlan={() => openBook(b.entry, 0, 'pace')} />
+      ))}
 
-      {doneSet(ctx).size > 0 && <div onClick={() => go('streak')} style={{ cursor: 'pointer', marginTop: 10 }}><StreakWeek ctx={ctx} style={{ marginBottom: 12 }} /></div>}
+      {doneSet(ctx).size > 0 && <div onClick={() => go('streak')} style={{ cursor: 'pointer', marginTop: 8 }}><StreakWeek ctx={ctx} style={{ marginBottom: 12 }} /></div>}
       <OtherBooks go={go} ctx={ctx} lib={lib} skip={ids} openBook={openBook} />
     </div>
   );
@@ -57,12 +74,12 @@ function TodayScreen({ go, hostRef, ctx = {}, update, account, openBook }) {
 // Logo and profile photo share one 44 px row; today's date sits underneath as the page title.
 function TodayHeader({ go, account }) {
   return (
-    <div style={{ marginBottom: 18 }}>
+    <div style={{ marginBottom: 16 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, height: 44 }}>
         <Brand logo={36} size={30} />
         <Avatar account={account} size={44} onClick={() => go('you')} />
       </div>
-      <div style={{ marginTop: 18 }}>
+      <div style={{ marginTop: 16 }}>
         <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 13.5, color: 'var(--ink-2)' }}>{TODAY.toLocaleDateString(undefined, { weekday: 'long' })}</div>
         <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 26, color: 'var(--ink)', letterSpacing: -0.6, lineHeight: 1.15, marginTop: 2 }}>{TODAY.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}</div>
       </div>
@@ -79,7 +96,7 @@ function TodayCard({ ctx, b, featured, onRead, onPlan }) {
   const d = sched[Math.min(sched.length - 1, plan.doneDays)]; // today, or the next day once today is done
   const isTime = plan.goalType === 'time';
   const mins = Math.floor(bookSecsToday(ctx, entry.id) / 60);
-  const read = s.hasPdf ? readInRange(s, d.from, d.to) : 0;
+  const read = s.hasPdf ? readInRange(s, d.from, d.to) : paperLogged(s, Math.min(sched.length - 1, plan.doneDays));
   const chs = entry.chapters || (PdfStore.id === entry.id ? PdfStore.chapters : null);
   const ch = chaptersFor(d.from, d.to, chs);
   const pct = isTime ? Math.min(100, mins / plan.minutes * 100) : Math.min(100, read / Math.max(1, d.count) * 100);
@@ -88,42 +105,80 @@ function TodayCard({ ctx, b, featured, onRead, onPlan }) {
     ...featBtn(solid), background: solid ? 'var(--ink)' : 'transparent', color: solid ? 'var(--cream)' : 'var(--ink)', border: solid ? 'none' : '1.5px solid var(--line)',
   };
   return (
-    <div key={done ? 'done' : 'open'} style={{ borderRadius: 'var(--card-radius)', background: featured ? 'var(--sage)' : 'var(--surface)', border: featured ? 'none' : '1px solid var(--line)', color: fg, padding: 16, display: 'flex', gap: 16, marginBottom: 12, animation: done ? 'pop .4s cubic-bezier(.2,1.3,.4,1)' : 'none' }}>
+    <div key={done ? 'done' : 'open'} style={{ borderRadius: 'var(--card-radius)', background: featured ? 'var(--sage)' : 'var(--surface)', border: featured ? 'none' : '1px solid var(--line)', color: fg, padding: 16, marginBottom: 12, animation: done ? 'pop .4s cubic-bezier(.2,1.3,.4,1)' : 'none' }}>
+      <div style={{ display: 'flex', gap: 16 }}>
       <button onClick={onPlan} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', borderRadius: 8, alignSelf: 'flex-start' }}>
         <BookCover book={book} w={featured ? 76 : 60} radius={8} style={{ boxShadow: 'none' }} />
       </button>
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: done && !featured ? 'var(--ok)' : sub, fontWeight: done && !featured ? 600 : 400, display: 'flex', alignItems: 'center', gap: 5 }}>
-          {done && <Icon name="check" size={13} stroke={2.6} />}{done ? 'Done for today' : `Today · Day ${plan.day} of ${plan.days}`}
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: done && !featured ? 'var(--ok)' : sub, fontWeight: done && !featured ? 600 : 400, display: 'flex', alignItems: 'center', gap: 4 }}>
+          {done && <Icon name="check" size={14} weight="bold" />}{done ? 'Done for today' : `Today · Day ${plan.day} of ${plan.days}`}
         </div>
-        <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: featured ? 21 : 18, letterSpacing: -0.3, lineHeight: 1.15, marginTop: 3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-          {done ? 'All caught up' : isTime ? `Read ${plan.minutes} minutes` : plan.goalType === 'chapters' && ch ? ch : `Read ${d.count} pages`}
+        <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: featured ? 21 : 18, letterSpacing: -0.3, lineHeight: 1.15, marginTop: 4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+          {done ? 'All caught up' : isTime ? `Read ${plan.minutes} minutes` : plan.goalType === 'chapters' && ch ? ch : `Read ${d.count} page${d.count === 1 ? "" : "s"}`}
         </div>
-        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: sub, marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{plan.title} &middot; p. {d.from}&ndash;{d.to}</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: sub, marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{plan.title} &middot; p. {d.from}&ndash;{d.to}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
           <div style={{ flex: 1 }}><ProgressBar value={pct} height={5} track={featured ? 'rgba(255,255,255,0.25)' : 'var(--track-off)'} fill={featured ? '#fff' : 'var(--sage)'} /></div>
           <span style={{ fontFamily: 'var(--font-ui)', fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{isTime ? `${mins}/${plan.minutes} min` : `${read}/${d.count}`}</span>
         </div>
-        {done && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: sub, marginTop: 5 }}>Day {plan.day} next{isTime ? '' : ` · ${d.count} pages`}{read > 0 ? ' · reading ahead' : ''}</div>}
-        <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-
-          <button onClick={onRead} style={btn(true)}>{s.hasPdf ? (done ? 'Read ahead' : read > 0 ? 'Keep reading' : 'Start reading') : 'Log pages'}</button>
-          <button onClick={onPlan} style={btn(false)}>View plan</button>
-        </div>
+        {done && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: sub, marginTop: 4 }}>Day {plan.day} next{isTime ? '' : ` · ${d.count} pages`}{read > 0 ? ' · reading ahead' : ''}</div>}
+      </div>
+      </div>
+      {/* actions: full width under the book, so long labels never run past the card */}
+      <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+        <button onClick={onRead} style={{ ...btn(true), ...cardBtn }}>{s.hasPdf ? (done ? 'Read ahead' : read > 0 ? 'Keep reading' : 'Start reading') : 'Log pages'}</button>
+        <button onClick={onPlan} style={{ ...btn(false), ...cardBtn }}>View plan</button>
       </div>
     </div>
   );
 }
 
-// Other books: started or paused (continue) and ones saved without a plan (up next)
+// A book read without a plan: its progress through the book and today's pages. No daily target.
+function FreeCard({ ctx, b, featured, onRead, onOpen, onPlan }) {
+  const s = b.snap || {};
+  const total = Math.max(1, b.pages || 1);
+  const readN = (s.readPages || []).length;
+  const pct = Math.min(100, Math.round(((b.pdf ? readN : b.page) / total) * 100));
+  const today = bookPagesToday(ctx, b.id);
+  const fg = featured ? '#fff' : 'var(--ink)', sub = featured ? 'rgba(255,255,255,0.85)' : 'var(--ink-2)';
+  const btn = (solid) => featured ? featBtn(solid) : { ...featBtn(solid), background: solid ? 'var(--ink)' : 'transparent', color: solid ? 'var(--cream)' : 'var(--ink)', border: solid ? 'none' : '1.5px solid var(--line)' };
+  return (
+    <div style={{ borderRadius: 'var(--card-radius)', background: featured ? 'var(--sage)' : 'var(--surface)', border: featured ? 'none' : '1px solid var(--line)', color: fg, padding: 16, marginBottom: 12 }}>
+      <div style={{ display: 'flex', gap: 16 }}>
+      <button onClick={onOpen} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', borderRadius: 8, alignSelf: 'flex-start' }}>
+        <BookCover book={b} w={featured ? 76 : 60} radius={8} style={{ boxShadow: 'none' }} />
+      </button>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: today ? (featured ? '#fff' : 'var(--ok)') : sub, fontWeight: today ? 600 : 400, display: 'flex', alignItems: 'center', gap: 4 }}>
+          {today > 0 && <Icon name="check" size={14} weight="bold" />}{today > 0 ? `${today} page${today === 1 ? '' : 's'} today` : 'Reading · no plan'}
+        </div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: featured ? 21 : 18, letterSpacing: -0.3, lineHeight: 1.15, marginTop: 4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{b.title}</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: sub, marginTop: 4 }}>Page {Math.max(1, s.page || 1)} of {total}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
+          <div style={{ flex: 1 }}><ProgressBar value={pct} height={5} track={featured ? 'rgba(255,255,255,0.25)' : 'var(--track-off)'} fill={featured ? '#fff' : 'var(--ink)'} /></div>
+          <span style={{ fontFamily: 'var(--font-ui)', fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{pct}%</span>
+        </div>
+      </div>
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+        <button onClick={onRead} style={{ ...btn(true), ...cardBtn }}>{b.pdf ? 'Continue reading' : 'Open book'}</button>
+        <button onClick={onPlan} style={{ ...btn(false), ...cardBtn }}>Make a plan</button>
+      </div>
+    </div>
+  );
+}
+
+// Other books: paused plans (continue) and ones saved without a plan (up next)
 function OtherBooks({ go, ctx, lib, skip, openBook }) {
   const others = lib.filter(e => !skip.has(e.id)).map(e => entryBook(e, ctx));
   const continuing = others.filter(b => b.status === 'paused' || b.status === 'active');
+  // keep the cover's width: long titles get an ellipsis instead of widening the card
   const upNext = others.filter(b => b.status === 'unscheduled');
   return (
     <>
       {continuing.length > 0 && <>
-        <SectionHead title="Continue reading" action="View all" onAction={() => go('library')} style={{ marginTop: 18 }} />
+        <SectionHead title={continuing.every(b => b.status === 'paused') ? 'Paused' : 'Continue reading'} action="View all" onAction={() => go('library')} style={{ marginTop: 8 }} />
         <HScroll>
           {continuing.slice(0, 12).map(b => (
             <ProgressCard key={b.id} book={b} page={b.page} total={b.pages} onClick={() => openBook(b.entry)} style={{ flex: '0 0 290px', width: 290, scrollSnapAlign: 'start' }} />
@@ -131,12 +186,12 @@ function OtherBooks({ go, ctx, lib, skip, openBook }) {
         </HScroll>
       </>}
       {upNext.length > 0 && <>
-        <SectionHead title="Up next" action="View all" onAction={() => go('library')} style={{ marginTop: 22 }} />
+        <SectionHead title="Up next" action="View all" onAction={() => go('library')} style={{ marginTop: 8 }} />
         <HScroll>
           {upNext.slice(0, 12).map(b => (
-            <button key={b.id} onClick={() => openBook(b.entry)} style={{ flex: '0 0 116px', scrollSnapAlign: 'start', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}>
+            <button key={b.id} onClick={() => openBook(b.entry)} style={{ flex: '0 0 116px', width: 116, minWidth: 0, maxWidth: 116, overflow: 'hidden', alignSelf: 'flex-start', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', scrollSnapAlign: 'start', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}>
               <BookCover book={b} w={116} radius={10} style={{ boxShadow: 'none' }} />
-              <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 13.5, color: 'var(--ink)', marginTop: 8, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.title}</div>
+              <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 13.5, color: 'var(--ink)', marginTop: 8, lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}>{b.title}</div>
               <div style={{ display: 'inline-flex', marginTop: 6, padding: '4px 10px', borderRadius: 999, border: '1px solid var(--line)', fontFamily: 'var(--font-ui)', fontSize: 11.5, color: 'var(--ink-2)' }}>{b.pages ? `${b.pages} pages` : b.genre}</div>
             </button>
           ))}
@@ -146,6 +201,7 @@ function OtherBooks({ go, ctx, lib, skip, openBook }) {
   );
 }
 
+const cardBtn = { flex: 1, height: 36, padding: '0 12px' };
 const featBtn = (solid) => ({
   height: 34, padding: '0 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap',
   background: solid ? '#fff' : 'transparent', color: solid ? 'var(--sage)' : '#fff', border: solid ? 'none' : '1.5px solid rgba(255,255,255,0.8)',
@@ -174,7 +230,7 @@ function GoalCalendar({ range, ctx }) {
               <div style={{ width: '100%', aspectRatio: '1 / 1.25', borderRadius: 12, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
                 background: done ? 'var(--sage)' : 'var(--fill)', color: done ? '#fff' : 'var(--ink)', border: today && !done ? '1.5px dashed var(--ink-3)' : '1.5px solid transparent' }}>
                 <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 16 }}>{d.getDate()}</span>
-                {done ? <Icon name="check" size={13} stroke={2.6} /> : <span style={{ height: 13 }} />}
+                {done ? <Icon name="check" size={14} weight="bold" /> : <span style={{ height: 13 }} />}
               </div>
             </div>
           );
@@ -200,7 +256,7 @@ function GoalCalendar({ range, ctx }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
       {met.map((v, i) => (
-        <div key={i} style={{ padding: '10px 10px 9px', borderRadius: 12, background: v == null ? 'var(--fill)' : `color-mix(in srgb, var(--sage) ${15 + v * 0.75}%, var(--surface))`, color: v != null && v > 55 ? '#fff' : 'var(--ink)', opacity: v == null ? 0.55 : 1, outline: i === TODAY.getMonth() ? '1.5px solid var(--ink)' : 'none', outlineOffset: 1 }}>
+        <div key={i} style={{ padding: '10px 10px 8px', borderRadius: 12, background: v == null ? 'var(--fill)' : `color-mix(in srgb, var(--sage) ${15 + v * 0.75}%, var(--surface))`, color: v != null && v > 55 ? '#fff' : 'var(--ink)', opacity: v == null ? 0.55 : 1, outline: i === TODAY.getMonth() ? '1.5px solid var(--ink)' : 'none', outlineOffset: 1 }}>
           <div style={{ fontFamily: 'var(--font-ui)', fontSize: 11.5, fontWeight: 500 }}>{MONTH_ABBR[i]}</div>
           <div style={{ fontFamily: 'var(--font-ui)', fontSize: 15, fontWeight: 600, marginTop: 6 }}>{v == null ? '–' : v + '%'}</div>
         </div>
@@ -213,7 +269,8 @@ function ProgressScreen({ ctx = {}, go, update, openModal, closeModal }) {
   const [range, setRange] = React.useState('week');
   const R = React.useMemo(() => rangeStats(ctx, range), [ctx.log, ctx.finished, range]);
   const life = lifetimeStats(ctx);
-  const sum = R.summary || { pages: life.pages, hours: life.hours, books: life.books };
+  const sum = R.summary || { pages: life.pages, secs: life.secs, books: life.books };
+  const tp = timeParts(sum.secs);
   const [sel, setSel] = React.useState(null);
   const bars = R.bars, maxV = Math.max(0.0001, ...bars.map(d => d.v));
   const anyBar = bars.some(d => d.v > 0);
@@ -243,7 +300,7 @@ function ProgressScreen({ ctx = {}, go, update, openModal, closeModal }) {
 
   return (
     <div style={SCREEN_PAD}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginBottom: 16 }}>
         <h1 style={H1}>Progress</h1>
         {set.size > 0 && <IconBtn name="share" onClick={() => go('streak')} />}
       </div>
@@ -269,17 +326,17 @@ function ProgressScreen({ ctx = {}, go, update, openModal, closeModal }) {
         )}
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
-          {[[sum.books, 'Books finished', 'bookCheck'], [sum.pages.toLocaleString(), 'Pages read', 'pages'], [sum.hours, 'Hours reading', 'clock'], [range === 'year' ? life.longest : metDays, range === 'year' ? 'Longest streak' : 'Goal days', 'flame']].map(([n, l, ic]) => (
+          {[[sum.books, 'Books finished', 'bookCheck'], [sum.pages.toLocaleString(), 'Pages read', 'pages'], [tp.n, 'Time reading', 'clock', tp.short], [range === 'year' ? life.longest : metDays, range === 'year' ? 'Longest streak' : 'Goal days', 'flame']].map(([n, l, ic, u]) => (
             <div key={l} style={bento}>
               <StatHead icon={ic} label={l} />
-              <div style={bigNum}>{n}</div>
+              <div style={{ ...bigNum, fontSize: String(n).length > 5 ? 24 : 30 }}>{n}{u ? <span style={unit}> {u}</span> : null}</div>
             </div>
           ))}
         </div>
 
         <PCard>
           <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 16, color: 'var(--ink)', letterSpacing: -0.2 }}>{cheer.title}</div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)', marginTop: 3, lineHeight: 1.4 }}>{cheer.sub}</div>
+          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)', marginTop: 4, lineHeight: 1.4 }}>{cheer.sub}</div>
           <div style={{ marginTop: 12, position: 'relative' }}>
             <ProgressBar value={cheer.pct} height={6} />
             {cheer.marker != null && <div title="Where you should be today" style={{ position: 'absolute', left: `${Math.min(100, cheer.marker)}%`, top: -3, width: 2, height: 12, borderRadius: 1, background: 'var(--ink)' }} />}
@@ -291,11 +348,11 @@ function ProgressScreen({ ctx = {}, go, update, openModal, closeModal }) {
           {/* The ring fills toward a target: your daily average once there's history (28 days);
               before that, the minutes of your time-based plans, or 20 minutes. */}
           {tm.mins > 0 && tm.mins >= (tm.hasAvg ? tm.avg : minTarget)
-            ? <div key="hit" style={{ width: 44, height: 44, borderRadius: 999, background: READ_GREEN, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, animation: 'pop .4s cubic-bezier(.2,1.4,.4,1)' }}><Icon name="check" size={22} stroke={2.8} /></div>
-            : <Ring value={Math.min(100, tm.mins / Math.max(1, tm.hasAvg ? tm.avg : minTarget) * 100)} size={44} stroke={5}><Icon name="clock" size={15} style={{ color: 'var(--ink)' }} /></Ring>}
+            ? <div key="hit" style={{ width: 44, height: 44, borderRadius: 999, background: READ_GREEN, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, animation: 'pop .4s cubic-bezier(.2,1.4,.4,1)' }}><Icon name="check" size={24} weight="bold" /></div>
+            : <Ring value={Math.min(100, tm.mins / Math.max(1, tm.hasAvg ? tm.avg : minTarget) * 100)} size={44} stroke={5}><Icon name="clock" size={16} style={{ color: 'var(--ink)' }} /></Ring>}
           <div style={{ flex: 1, fontFamily: 'var(--font-ui)' }}>
             <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--ink)' }}>{tm.mins} min today</div>
-            <div style={{ fontSize: 12.5, color: 'var(--ink-2)', marginTop: 1 }}>
+            <div style={{ fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>
               {!tm.hasAvg ? (tm.mins >= minTarget ? `Past today’s ${minTarget}-minute target` : `${minTarget - tm.mins} min to today’s ${minTarget}-minute target`)
                 : tm.diff > 0 ? <><b style={{ color: READ_GREEN, fontWeight: 600 }}>+{tm.diff} min</b> over your daily average</>
                 : tm.diff === 0 ? 'Right on your daily average'
@@ -319,7 +376,7 @@ function ProgressScreen({ ctx = {}, go, update, openModal, closeModal }) {
           </div>
           <div key={range + selIdx} style={{ marginTop: 14, padding: '12px 14px', borderRadius: 14, background: 'var(--fill)', fontFamily: 'var(--font-ui)', animation: 'fadeUp .25s' }}>
             {anyBar ? <>
-              <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--ink)' }}>{selBar.m} &middot; {selBar.v} {R.unit}</div>
+              <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--ink)' }}>{selBar.m} &middot; {fmtTime(selBar.v)}</div>
               {selBar.top && <div style={{ fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>Mostly <i>{selBar.top}</i></div>}
             </> : <div style={{ fontSize: 13, color: 'var(--ink-2)' }}>No reading time yet. Open a book in the reader and it&rsquo;s counted here.</div>}
           </div>
@@ -347,7 +404,7 @@ const bigNum = { fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 30, co
 const unit = { fontSize: 14, fontWeight: 500, color: 'var(--ink-2)', letterSpacing: 0 };
 
 function PCard({ children, style = {} }) {
-  return <div style={{ padding: 18, borderRadius: 'var(--card-radius)', background: 'var(--surface)', border: '1px solid var(--line)', marginBottom: 12, ...style }}>{children}</div>;
+  return <div style={{ padding: 16, borderRadius: 'var(--card-radius)', background: 'var(--surface)', border: '1px solid var(--line)', marginBottom: 12, ...style }}>{children}</div>;
 }
 function PHead({ title, sub }) {
   return (
@@ -359,11 +416,11 @@ function PHead({ title, sub }) {
 }
 function StatHead({ icon, label }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 14, color: 'var(--ink-2)' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, color: 'var(--ink-2)' }}>
       <Icon name={icon} size={16} />
       <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 12.5 }}>{label}</span>
     </div>
   );
 }
 
-Object.assign(window, { activeBooks, TodayCard, TodayScreen, ProgressScreen, H1, SCREEN_PAD });
+Object.assign(window, { freeBooks, bookPagesToday, activeBooks, TodayCard, TodayScreen, ProgressScreen, H1, SCREEN_PAD });

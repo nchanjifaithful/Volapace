@@ -3,9 +3,10 @@
 ## 1.2
 
 - **Every book is its own.** Each book keeps its own plan, today's reading and pages read. Adding a new book no longer takes over the one you're reading, and finishing one book's day doesn't mark the others done. The streak is shared, and the streak strip shows the covers of the books you read each day.
-- **Today** shows a card for every book with a plan, each with its own progress. Once a day is done, the card shows the next day's pages. The header has a welcome with your name.
-- **Read without a plan.** Open any book and read at your own pace; pages you mark as read still count toward your streak. Add a plan whenever you like.
-- **Chapter plans.** Volapace finds a PDF's chapters (from its contents, or "Chapter 1"-style headings) and can plan by chapters a day.
+- **Today** shows a card for every book with a plan, each with its own progress. Once a day is done, the card shows the next day's pages.
+- **Read without a plan.** Open any book and read at your own pace. Books without a plan get their own card on Today with how far you are, the pages you read today, Continue reading and Make a plan. Paper books log pages from their book page (+1, +5, +10, +20). Pages still count toward your streak and stats. Leaving a plan setup without tapping Start no longer leaves a half-made plan behind.
+- **Chapter plans.** Chapters come from the PDF's bookmarks. When a PDF has none, mark where each chapter starts by tapping its first page, the same way you skip pages, and plan by chapters a day.
+- **Plans fit the book.** A plan never has more days than pages to read, so no day is left empty. New plans start with no rest days.
 - **Book page.** Edit plan, Change finish date, Pause reading, Reset and Remove from library are in the ⋮ menu. Bookmarks sit right under today's reading, then a reading outline that shows the next 10 days with a Show more button. Reminders are now set for the whole plan rather than for each day.
 - **Reader.** Double-tap a page to mark it read (a quick tour explains this the first time). A green dot shows read pages. Swipe now follows your finger. Zoom keeps your place instead of jumping. Scrolling is smoother, and the page slider shows the page number as you drag. The controls don't hide when a tap only stops a scroll.
 - **Search** sits at the bottom of the reader and steps through every match one by one; only the current match ripples, and more softly.
@@ -24,6 +25,15 @@
 - **Today** has the logo and your profile photo on one row, with the date as the heading. Notes sits before Library in the tab bar.
 - **One look throughout:** one green for "done", consistent type weights, headings, corners and press feedback.
 - **One splash screen**, with the Volapace logotype. New dark-mode and books-finished icons. Account was removed from Preferences (edit your details from the top of Profile).
+- **Page turns slide.** Swiping sideways slides the next page in; it's drawn ahead of time, so the screen no longer blinks. New books open in continuous vertical scrolling, and each book remembers the view you pick. Display explains each option, and "Tick pages as I turn them" is an optional extra to double-tap.
+- **Open a PDF from another app** and Volapace asks whether to add it to your library. Not now removes the copy.
+- **About Volapace** and **Check for updates** are pop-ups. The update check shows a progress bar, then whether you're up to date or a new version with what's new and a Download button.
+- **Reading time in minutes first:** "25 min", then "1 h 20 min", instead of "0.4 hours".
+- **One icon set:** every icon redrawn on one grid, with the same line weight at every size.
+- **Even spacing:** one spacing scale across the app, with the same page edges, card padding and gaps between cards and sections. Long titles in Up next stay inside their card.
+- **Smooth pinch zoom.** The page follows your fingers while you pinch, panning included, and stays exactly where you leave it: no jump, no snapping back, no blank flash while it sharpens. Zoom runs from fit width to 400%.
+- **Dark mode:** selected options in switches (Appearance, page movement) now show clearly.
+- **Smaller covers** on the streak row, a clearer open-book icon for reading, and "New note on this page (p. 5)" in Contents.
 
 ## 1.1
 

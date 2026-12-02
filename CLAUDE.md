@@ -102,7 +102,11 @@ web/src/ (load order is in build.mjs — the files share globals, as in the prot
 - Screens that fill the viewport exactly (reader, intro, welcome, streak) are listed in `FULL` in `app.jsx`.
 - Use `var(--sat)` / `var(--sab)` for top and bottom spacing, not fixed iPhone values.
 - To test PDFs in the browser, put a generated PDF into IndexedDB `volapace-dev`/`files` and call `window.__vp.library()`.
-- Never tested on a real phone yet: All-files-access folder move, Check for updates, the Highlight/Note selection menu, the streak widget, Import from a file.
+- Never tested on a real phone yet: All-files-access folder move, Check for updates, the Highlight/Note selection menu, the streak widget, Import from a file, the "Add to library?" sheet after Open with Volapace (the shell adds `existed` to the incoming JSON; in a browser, test with `window.__vpIncoming({ id, title, pages, existed: false })`).
+- Chapters come only from the PDF outline or from starts marked by hand (`entry.chapters` with `chManual`, set by `PdfStore.setChapters`). Nothing is guessed from page text; `Lib.heal()` drops older guessed lists.
+- Spacing uses one scale; the layout tokens are `SP` in theme.jsx (20 page edge, 16 card padding, 12 between cards, 20 between sections). Icons: `ICON_PATHS` on a 24 grid, sizes from `ICON_SCALE`, emphasis with `weight="bold"`.
+- Reader zoom (reader-view.jsx): pinch uses touch events (non-passive, so the WebView can't scroll or cancel mid-pinch). While pinching, only a transform is applied (`zoomFrame`); on release the zoom changes and the layout effect scrolls so the anchor page lands where the preview drew it. Swipe mode keeps one strip element at every zoom so the page never re-mounts. Test in a browser by dispatching `TouchEvent`s on the reader's scroll area.
+- A plan being set up is a draft (`planDraft`, with the old plan in `draftPrev`). Leaving Pace / Reminders / Summary without Start calls `endDraft()` in app.jsx and the book goes back to how it was.
 - The Write/Edit tools turn `’`-style escapes into real characters. That's fine in new code, but exact-match edits of existing lines that contain escapes need the escaped form.
 
 

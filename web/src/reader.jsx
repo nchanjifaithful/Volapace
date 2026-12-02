@@ -31,7 +31,14 @@ const Lib = {
   // books shown in the app ("Remove from library only" hides an entry but keeps its file)
   visible() { return this.list().filter(b => !b.hidden); },
   hide(id) { const l = this.list().map(b => b.id === id ? { ...b, hidden: true } : b); this.save(l); },
-  heal() { const l = this.list(); let ch = false; l.forEach(e => { if (e.snap && e.snap.pages && e.pages && e.snap.pages !== e.pages) { delete e.snap; ch = true; } }); if (ch) this.save([...l]); },
+  heal() {
+    const l = this.list(); let ch = false;
+    l.forEach(e => {
+      if (e.snap && e.snap.pages && e.pages && e.snap.pages !== e.pages) { delete e.snap; ch = true; }
+      if (e.chapters && !e.chManual) { delete e.chapters; ch = true; } // chapters guessed by older versions
+    });
+    if (ch) this.save([...l]);
+  },
   upsert(entry) { const l = [...this.list()]; const i = l.findIndex(b => b.id === entry.id); if (i >= 0) l[i] = { ...l[i], ...entry }; else l.unshift(entry); this.save(l); },
   async remove(id) {
     const e = this.get(id);
@@ -83,7 +90,7 @@ function applyImported(entry) {
 }
 
 // Fields that belong to one book (swapped in/out when you switch books)
-const BOOK_FIELDS = ['bookDates', 'paused', 'chPerDay', 'countedPages', 'readPages', 'dayDates', 'restDays', 'planDraft', 'planStartDate', 'searchState', 'fromScan', 'planStart', 'planVer', 'bookId', 'title', 'author', 'pages', 'hasPdf', 'page', 'skip', 'days', 'ppd', 'doneDays', 'mode', 'time', 'remindOn', 'catchUp', 'bookmarks', 'highlights', 'goalType', 'minutes', 'planDays', 'finishedAt', 'pageLook', 'scrollMode', 'vSnap', 'readerZoom'];
+const BOOK_FIELDS = ['bookDates', 'paused', 'chPerDay', 'countedPages', 'readPages', 'dayDates', 'restDays', 'planDraft', 'planStartDate', 'searchState', 'fromScan', 'planStart', 'planVer', 'bookId', 'title', 'author', 'pages', 'hasPdf', 'page', 'skip', 'days', 'ppd', 'doneDays', 'mode', 'time', 'remindOn', 'catchUp', 'bookmarks', 'highlights', 'goalType', 'minutes', 'planDays', 'finishedAt', 'pageLook', 'scrollMode', 'vSnap', 'readerZoom', 'draftPrev', 'paperDay'];
 const pickBook = (ctx) => BOOK_FIELDS.reduce((o, k) => (ctx[k] !== undefined ? { ...o, [k]: ctx[k] } : o), {});
 const clearBook = (ctx) => { const c = { ...ctx }; BOOK_FIELDS.forEach(k => delete c[k]); return c; };
 
@@ -114,30 +121,6 @@ async function outlinePages(doc) {
   } catch (e) { return []; }
 }
 
-// No outline? Look for "Chapter 3" / "Part II" headings at the top of pages (done once per book, cached).
-const CH_RE = /^\s*(chapter|part|book|section)\s+([0-9]{1,3}|[ivxlcdm]{1,7}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b[\s.:–—-]*(.{0,60})/i;
-async function detectChapters(doc, onProgress) {
-  const out = [];
-  for (let p = 1; p <= doc.numPages; p++) {
-    try {
-      const tc = await (await doc.getPage(p)).getTextContent();
-      // the heading line: the first text items that sit on the same line as the first one
-      const items = tc.items.filter(i => i.str && i.str.trim());
-      const y0 = items.length ? items[0].transform[5] : 0;
-      const line = items.slice(0, 12).filter(i => Math.abs(i.transform[5] - y0) < 2);
-      const head = line.map(i => i.str).join(' ').replace(/\s+/g, ' ').trim().slice(0, 140);
-      const m = head.match(CH_RE);
-      if (m) {
-        const label = `${m[1][0].toUpperCase()}${m[1].slice(1).toLowerCase()} ${m[2]}`;
-        const rest = m[3].trim().replace(/\s+\d+$/, '').slice(0, 48);
-        if (!out.length || out[out.length - 1].title.split(':')[0] !== label) out.push({ title: rest && !/^\d/.test(rest) ? `${label}: ${rest}` : label, page: p });
-      }
-    } catch (e) {}
-    if (onProgress && p % 20 === 0) onProgress(p / doc.numPages);
-    if (p % 10 === 0) await new Promise(r => setTimeout(r, 0)); // stay responsive
-  }
-  return out;
-}
 // Days of a chapter-based plan: k chapters a day, each day starting on a chapter's first page.
 // Pages before the first chapter (preface, contents) go with day 1. Returns reading-page counts per day.
 function chapterCounts(list, chs, k) {
@@ -177,12 +160,12 @@ const PdfStore = {
         const good = t && t.length > 1 && !/^(untitled|microsoft word|document|\d+)$/i.test(t) && !/\.(docx?|pdf|indd|tex)$/i.test(t);
         Lib.upsert({ id, metaChecked: true, ...(good ? { title: t, metaTitle: true } : {}), ...(a ? { author: a } : {}), ...(!e.pages ? { pages: doc.numPages } : {}) });
       }
-      outlinePages(doc).then(async ch => {
-        if (ch.length < 2) {
-          const ent = Lib.get(id);
-          if (ent && Array.isArray(ent.chapters)) ch = ent.chapters;
-          else { ch = await detectChapters(doc); Lib.upsert({ id, chapters: ch }); }
-        }
+      // Chapters come from the PDF's bookmarks (its outline), or from the starts you marked by hand,
+      // which win. Nothing is guessed from the page text.
+      outlinePages(doc).then(ch => {
+        const ent0 = Lib.get(id);
+        if (ent0 && ent0.chManual && Array.isArray(ent0.chapters)) ch = ent0.chapters;
+        else if (ch.length < 2) ch = [];
         if (this.doc === doc) { this.chapters = ch; this.subs.forEach(fn => fn(doc)); }
       });
       return doc;
@@ -198,6 +181,13 @@ const PdfStore = {
     if (!Lib.get(f.id)) Lib.upsert({ id: f.id, file: f.name, title: f.title || f.name.replace(/\.pdf$/i, ''), author: '', pages: f.pages || 0, cover: Platform.coverUrl(f), addedAt: Date.now() });
     const doc = await this.openId(f.id);
     return { doc, entry: Lib.get(f.id) };
+  },
+  // Chapter starts marked by hand (page numbers). Saved with the book; an empty list goes back to automatic.
+  setChapters(id, pages) {
+    const list = [...new Set(pages)].sort((a, b) => a - b).map((p, i) => ({ title: `Chapter ${i + 1}`, page: p }));
+    Lib.upsert({ id, chapters: list.length ? list : null, chManual: list.length > 0 });
+    if (this.id === id) { this.chapters = list; this.subs.forEach(fn => fn(this.doc)); }
+    return list;
   },
   async restore() {
     if (this.doc && this.id) return this.doc;
@@ -335,12 +325,12 @@ function StreakWeek({ ctx, compact, style = {} }) {
                 background: done ? 'var(--sage)' : 'var(--fill)', color: '#fff',
                 border: isToday && !done ? '1.5px dashed var(--ink-3)' : '1.5px solid transparent',
                 animation: isToday && done ? 'pop .4s cubic-bezier(.2,1.4,.4,1)' : 'none' }}>
-                {done && <Icon name="check" size={17} stroke={2.6} />}
+                {done && <Icon name="check" size={18} weight="bold" />}
                 {/* more than one book read that day: their covers, stacked on the corner */}
                 {read.length > 1 && (
-                  <div style={{ position: 'absolute', left: 22, top: 22, display: 'flex' }}>
-                    {read.slice(0, 2).map((e, k) => <MiniCover key={e.id} entry={e} size={19} style={{ marginLeft: k ? -9 : 0, boxShadow: '0 0 0 1.5px var(--cream), 0 0 0 2.5px var(--ink-3)' }} />)}
-                    {read.length > 2 && <span style={{ marginLeft: -6, height: 17, minWidth: 17, padding: '0 3px', boxSizing: 'border-box', borderRadius: 999, background: 'var(--ink)', color: 'var(--cream)', boxShadow: '0 0 0 1.5px var(--cream)', fontFamily: 'var(--font-ui)', fontSize: 9, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+{read.length - 2}</span>}
+                  <div style={{ position: 'absolute', left: 25, top: 25, display: 'flex' }}>
+                    {read.slice(0, 2).map((e, k) => <MiniCover key={e.id} entry={e} size={13} style={{ marginLeft: k ? -6 : 0, boxShadow: '0 0 0 1.5px var(--cream)' }} />)}
+                    {read.length > 2 && <span style={{ marginLeft: -4, height: 13, minWidth: 13, padding: '0 2px', boxSizing: 'border-box', borderRadius: 999, background: 'var(--ink)', color: 'var(--cream)', boxShadow: '0 0 0 1.5px var(--cream)', fontFamily: 'var(--font-ui)', fontSize: 7.5, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+{read.length - 2}</span>}
                   </div>
                 )}
               </div>
@@ -376,6 +366,12 @@ const MAX_CANVAS_PX = 16e6;
 function PdfPage({ doc, n, width, onSize, textLayer, onText }) {
   const ref = React.useRef(null);
   const tl = React.useRef(null);
+  // A new size (zoom) takes effect in the same frame: the current image is stretched to it until the
+  // sharp one is drawn, so the page never shows at its old size for a moment.
+  React.useLayoutEffect(() => {
+    const c = ref.current;
+    if (c && c.width && c.height) { c.style.width = width + 'px'; c.style.height = (width * c.height / c.width) + 'px'; }
+  }, [width]);
   React.useEffect(() => {
     let task, ttask, cancelled = false;
     const thumb = width <= 120;
@@ -451,7 +447,7 @@ function ProgressCard({ book, page, total, onClick, style = {} }) {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 16, color: 'var(--ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', letterSpacing: -0.2 }}>{book.title}</div>
         <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>{book.author && book.author !== 'PDF' && book.author !== 'On this phone' ? `By ${book.author}` : (book.paper ? 'Paper book' : 'On this phone')}</div>
-        <div style={{ margin: '12px 0 7px' }}><ProgressBar value={pct} height={5} fill="var(--ink)" /></div>
+        <div style={{ margin: '12px 0 8px' }}><ProgressBar value={pct} height={5} fill="var(--ink)" /></div>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-ui)', fontSize: 11.5, color: 'var(--ink-2)', fontVariantNumeric: 'tabular-nums' }}>
           <span>{pct}% complete</span><span>Page {Math.max(1, page)} of {total}</span>
         </div>
@@ -483,35 +479,41 @@ function compactRanges(pages) {
   return out;
 }
 
-function Thumb({ n, doc, off, locked, onClick, show, w }) {
+function Thumb({ n, doc, off, locked, onClick, show, w, chNo }) {
   const [seen, setSeen] = React.useState(false);
   React.useEffect(() => { if (show && !seen) setSeen(true); }, [show]);
   return (
-    <button onClick={onClick} disabled={locked} style={{ background: 'none', border: 'none', padding: 0, cursor: locked ? 'default' : 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
+    <button onClick={onClick} disabled={locked} style={{ background: 'none', border: 'none', padding: 0, cursor: locked ? 'default' : 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
       <div style={{ position: 'relative', width: '100%', aspectRatio: '1/1.42', borderRadius: 6, overflow: 'hidden', background: '#fff',
-        border: off ? '1.5px solid var(--sage)' : '1px solid var(--line)', opacity: off ? 0.45 : 1, transition: 'opacity .12s' }}>
+        border: off || chNo ? '1.5px solid var(--sage)' : '1px solid var(--line)', opacity: off ? 0.45 : 1, transition: 'opacity .12s' }}>
         {doc && seen && w > 0 ? <PdfPage doc={doc} n={n} width={w} /> : (
           <div style={{ padding: '18% 14%', display: 'flex', flexDirection: 'column', gap: 4 }}>
             {[90, 100, 95, 100, 70, 100, 85].map((w, i) => <div key={i} style={{ height: 2, width: w + '%', background: '#E4E4E4', borderRadius: 2 }} />)}
           </div>
         )}
-        {off && <div style={{ position: 'absolute', top: 4, right: 4, width: 18, height: 18, borderRadius: 999, background: 'var(--sage)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={11} stroke={2.8} /></div>}
+        {off && <div style={{ position: 'absolute', top: 4, right: 4, width: 18, height: 18, borderRadius: 999, background: 'var(--sage)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={12} weight="bold" /></div>}
+        {chNo ? <div style={{ position: 'absolute', left: 0, right: 0, top: 0, padding: '4px 0', background: 'var(--sage)', color: '#fff', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 9.5, textAlign: 'center' }}>Ch. {chNo}</div> : null}
       </div>
-      <span style={{ fontFamily: 'var(--font-ui)', fontSize: 11, color: off ? 'var(--sage)' : 'var(--ink-2)', fontVariantNumeric: 'tabular-nums' }}>{n}</span>
+      <span style={{ fontFamily: 'var(--font-ui)', fontSize: 11, color: off || chNo ? 'var(--sage)' : 'var(--ink-2)', fontWeight: chNo ? 600 : 400, fontVariantNumeric: 'tabular-nums' }}>{n}</span>
     </button>
   );
 }
 
-function PagePicker({ total, initial, locked, onDone, close }) {
+// variant 'chapters': tap the first page of each chapter instead of pages to skip.
+// docId: the book's PDF (null for a paper book: numbered tiles only).
+function PagePicker({ total, initial, locked, onDone, close, variant, docId }) {
+  const chap = variant === 'chapters';
   const [off, setOff] = React.useState(() => new Set(initial));
-  const [doc, setDoc] = React.useState(() => PdfStore.doc);
+  const mine = (d) => (docId === undefined || PdfStore.id === docId ? d : null);
+  const [doc, setDoc] = React.useState(() => (docId === null ? null : mine(PdfStore.doc)));
   const [txt, setTxt] = React.useState('');
   const [top, setTop] = React.useState(0);
   const [tileW, setTileW] = React.useState(0);
   const scrollRef = React.useRef(null);
   React.useEffect(() => {
-    const un = PdfStore.subscribe(setDoc);
-    if (PdfStore.doc) setDoc(PdfStore.doc); else PdfStore.restore().then(d => d && setDoc(d)).catch(() => {});
+    if (docId === null) return;
+    const un = PdfStore.subscribe(d => setDoc(mine(d)));
+    if (mine(PdfStore.doc)) setDoc(PdfStore.doc); else (docId ? PdfStore.openId(docId) : PdfStore.restore()).then(d => d && setDoc(mine(d))).catch(() => {});
     return un;
   }, []);
   React.useLayoutEffect(() => {
@@ -523,26 +525,28 @@ function PagePicker({ total, initial, locked, onDone, close }) {
   const firstRow = rowH ? Math.max(0, Math.floor(top / rowH) - 1) : 0;
   const lastRow = rowH ? Math.ceil((top + VIEW) / rowH) + 1 : 3;
   const isShown = (p) => { if (tileW <= 0) return false; const row = Math.floor((p - 1) / 5); return row >= firstRow && row <= lastRow; };
+  const sortedOff = React.useMemo(() => [...off].sort((a, b) => a - b), [off]);
+  const chNum = (p) => sortedOff.indexOf(p) + 1;
   const toggle = (p) => setOff(s => { const x = new Set(s); x.has(p) ? x.delete(p) : x.add(p); return x; });
   const addTxt = () => { const add = parseRanges(txt, total).filter(p => !locked.has(p)); if (add.length) setOff(s => new Set([...s, ...add])); setTxt(''); };
   return (
     <BottomSheet>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
         <div>
-          <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 22, color: 'var(--ink)', letterSpacing: -0.4 }}>Skip pages</div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginTop: 2 }}>Tap pages to be skipped.</div>
+          <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 22, color: 'var(--ink)', letterSpacing: -0.4 }}>{chap ? 'Mark chapters' : 'Skip pages'}</div>
+          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginTop: 2 }}>{chap ? 'Tap the first page of each chapter.' : 'Tap pages to be skipped.'}</div>
         </div>
-        <span style={{ flexShrink: 0, padding: '5px 10px', borderRadius: 999, background: 'var(--fill)', fontFamily: 'var(--font-ui)', fontSize: 12, fontWeight: 600, color: 'var(--ink)' }}>{off.size} skipped</span>
+        <span style={{ flexShrink: 0, padding: '4px 10px', borderRadius: 999, background: chap && off.size ? 'var(--sage)' : 'var(--fill)', fontFamily: 'var(--font-ui)', fontSize: 12, fontWeight: 600, color: chap && off.size ? '#fff' : 'var(--ink)' }}>{chap ? `${off.size} chapter${off.size === 1 ? '' : 's'}` : `${off.size} skipped`}</span>
       </div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-        <input value={txt} onChange={e => setTxt(e.target.value)} onKeyDown={e => e.key === 'Enter' && addTxt()} placeholder="Type pages, e.g. 45-48, 120"
+        <input value={txt} onChange={e => setTxt(e.target.value)} onKeyDown={e => e.key === 'Enter' && addTxt()} placeholder={chap ? 'Type start pages, e.g. 1, 23, 46' : 'Type pages, e.g. 45-48, 120'}
           style={{ flex: 1, minWidth: 0, height: 44, padding: '0 14px', borderRadius: 999, border: '1px solid var(--line)', background: 'var(--fill)', outline: 'none', fontFamily: 'var(--font-ui)', fontSize: 14.5, color: 'var(--ink)' }} />
-        <Button style={{ height: 44, padding: '0 18px', fontSize: 14 }} onClick={addTxt}>Add</Button>
+        <Button style={{ height: 44, padding: '0 16px', fontSize: 14 }} onClick={addTxt}>Add</Button>
       </div>
       <div ref={scrollRef} onScroll={e => setTop(e.currentTarget.scrollTop)} style={{ maxHeight: VIEW, overflowY: 'auto', margin: '0 -4px', padding: '0 4px' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0,1fr))', gap: 10 }}>
           {Array.from({ length: total }, (_, i) => i + 1).map(p => (
-            <Thumb key={p} n={p} doc={doc} w={tileW} show={isShown(p)} off={off.has(p) || locked.has(p)} locked={locked.has(p)} onClick={() => toggle(p)} />
+            <Thumb key={p} n={p} doc={doc} w={tileW} show={isShown(p)} off={!chap && (off.has(p) || locked.has(p))} chNo={chap && off.has(p) ? chNum(p) : 0} locked={locked.has(p)} onClick={() => toggle(p)} />
           ))}
         </div>
       </div>
@@ -570,4 +574,4 @@ function PdfCover({ w, radius = 8, style = {} }) {
 }
 
 Lib.heal();
-Object.assign(window, { PDF_OPTS, detectChapters, chapterCounts, hasPlan, bookDoneToday, booksOn, streakPatch, MiniCover, normTitle, applyImported, planSchedule, readSet, readInRange, todayIsDone, dedupeLibrary, Lib, BOOK_FIELDS, pickBook, clearBook, PAGES_PER_HOUR, SamplePage, SAMPLE_PARA, SAMPLE_CH, PdfCover, PagePicker, parseRanges, compactRanges, readingList, readIdx, ProgressCard, currentBook, bookPage, PdfStore, loadPdfJs, planOf, doneSet, streakCount, markTodayDone, dayISO, StreakWeek, PdfPage });
+Object.assign(window, { PDF_OPTS, chapterCounts, hasPlan, bookDoneToday, booksOn, streakPatch, MiniCover, normTitle, applyImported, planSchedule, readSet, readInRange, todayIsDone, dedupeLibrary, Lib, BOOK_FIELDS, pickBook, clearBook, PAGES_PER_HOUR, SamplePage, SAMPLE_PARA, SAMPLE_CH, PdfCover, PagePicker, parseRanges, compactRanges, readingList, readIdx, ProgressCard, currentBook, bookPage, PdfStore, loadPdfJs, planOf, doneSet, streakCount, markTodayDone, dayISO, StreakWeek, PdfPage });

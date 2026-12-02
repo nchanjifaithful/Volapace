@@ -128,7 +128,7 @@ function StatusBadge({ status, style = {} }) {
   const t = tones[m.tone];
   return (
     <span style={{
-      display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 11px 5px 9px',
+      display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 12px 4px 8px',
       borderRadius: 999, background: t.bg, color: t.fg,
       fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 11.5, letterSpacing: 0,
       whiteSpace: 'nowrap', ...style,

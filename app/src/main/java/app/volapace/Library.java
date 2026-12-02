@@ -260,8 +260,12 @@ final class Library {
 
     private void notifyChanged() { main.post(() -> { if (listener != null) listener.onChanged(); }); }
 
+    /** True when the last importUri() found the same file already in the folder. */
+    volatile boolean lastImportExisted;
+
     /** Copy a picked/shared PDF into the folder. Reuses an identical file already there. */
     File importUri(Uri uri) throws Exception {
+        lastImportExisted = false;
         String name = displayName(uri);
         if (name == null || name.trim().isEmpty()) name = "Book.pdf";
         name = name.replaceAll("[\\\\/:*?\"<>|]", "_");
@@ -274,7 +278,7 @@ final class Library {
         }
         String id = hash(tmp);
         synchronized (this) {
-            for (Row r : byName.values()) if (id.equals(r.id)) { File have = new File(dir, r.name); if (have.exists()) { tmp.delete(); return have; } }
+            for (Row r : byName.values()) if (id.equals(r.id)) { File have = new File(dir, r.name); if (have.exists()) { tmp.delete(); lastImportExisted = true; return have; } }
         }
         File dest = new File(dir, name);
         String base = name.substring(0, name.length() - 4);

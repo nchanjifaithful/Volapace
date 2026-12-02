@@ -43,8 +43,8 @@ function UploadScreen({ go, startBook, openBook, onClose }) {
   };
 
   return (
-    <div style={{ minHeight: '100%', padding: 'calc(var(--sat) + 12px) 22px calc(var(--sab) + 40px)', boxSizing: 'border-box' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 34 }}>
+    <div style={{ minHeight: '100%', padding: 'calc(var(--sat) + 12px) 20px calc(var(--sab) + 40px)', boxSizing: 'border-box' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 32 }}>
         {onClose ? <IconBtn name="arrowLeft" size={40} onClick={onClose} /> : <Brand logo={30} size={26} />}
         {onClose ? <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15, color: 'var(--ink)' }}>Add a book</span> : null}
         {onClose ? <div style={{ width: 40 }} /> : <IconBtn name="user" size={40} onClick={() => go('you')} />}
@@ -54,13 +54,13 @@ function UploadScreen({ go, startBook, openBook, onClose }) {
       <p style={{ fontFamily: 'var(--font-ui)', fontSize: 15, color: 'var(--ink-2)', margin: '0 0 24px', lineHeight: 1.4 }}>Add a PDF from your phone. It stays on this device, works offline, and opens right where you left off.</p>
 
       <div onClick={choose}
-        style={{ borderRadius: 'var(--card-radius)', padding: '38px 20px', textAlign: 'center', cursor: 'pointer', marginBottom: 12,
+        style={{ borderRadius: 'var(--card-radius)', padding: '40px 20px', textAlign: 'center', cursor: 'pointer', marginBottom: 12,
           border: '1.5px dashed var(--dash)', background: 'var(--fill)', transition: 'all .15s' }}>
         <div style={{ width: 56, height: 56, borderRadius: 999, background: 'var(--surface)', border: '1px solid var(--line)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px' }}>
-          {busy ? <div className="spin" style={{ width: 22, height: 22, borderRadius: 999, border: '2.5px solid var(--fill-2)', borderTopColor: 'var(--sage)' }} /> : <Icon name="upload" size={26} />}
+          {busy ? <div className="spin" style={{ width: 22, height: 22, borderRadius: 999, border: '2.5px solid var(--fill-2)', borderTopColor: 'var(--sage)' }} /> : <Icon name="upload" size={24} />}
         </div>
         <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 17, color: 'var(--ink)' }}>{busy ? 'Opening your book…' : 'Pick a PDF'}</div>
-        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 14, color: err ? 'var(--sage)' : 'var(--ink-2)', marginTop: 3 }}>{err || 'from Downloads, Drive or any folder'}</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 14, color: err ? 'var(--sage)' : 'var(--ink-2)', marginTop: 4 }}>{err || 'from Downloads, Drive or any folder'}</div>
       </div>
 
       <Button full icon="upload" onClick={choose} disabled={busy}>Choose a PDF</Button>
@@ -98,7 +98,7 @@ function ScanScreen({ back, startBook }) {
     <label style={{ display: 'block', padding: '10px 14px', borderRadius: 14, background: 'var(--fill)', border: '1px solid var(--line)' }}>
       <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)' }}>{label}</div>
       <input value={value} onChange={e => set(e.target.value)} {...props}
-        style={{ width: '100%', border: 'none', outline: 'none', background: 'transparent', padding: '3px 0 0', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 16, color: 'var(--ink)' }} />
+        style={{ width: '100%', border: 'none', outline: 'none', background: 'transparent', padding: '4px 0 0', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 16, color: 'var(--ink)' }} />
     </label>
   );
   const add = () => {
@@ -109,19 +109,19 @@ function ScanScreen({ back, startBook }) {
   };
 
   return (
-    <div style={{ minHeight: '100%', padding: 'calc(var(--sat) + 8px) 22px calc(var(--sab) + 40px)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
+    <div style={{ minHeight: '100%', padding: 'calc(var(--sat) + 8px) 20px calc(var(--sab) + 40px)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
         <IconBtn name="arrowLeft" size={40} onClick={back} />
         <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15, color: 'var(--ink)' }}>Paper book</span>
         <div style={{ width: 40 }} />
       </div>
 
-      <div style={{ textAlign: 'center', marginBottom: 22 }}>
+      <div style={{ textAlign: 'center', marginBottom: 20 }}>
         <Eyebrow style={{ marginBottom: 4 }}>Reading a printed copy?</Eyebrow>
         <h1 style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 28, color: 'var(--ink)', margin: 0, letterSpacing: -0.6 }}>Tell us about it</h1>
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 22 }}>
+      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 20 }}>
         <BookCover book={{ title: title.trim() || 'Your book', author: author.trim(), paper: true }} w={132} radius={10} />
       </div>
 
@@ -133,7 +133,7 @@ function ScanScreen({ back, startBook }) {
       <Card pad={16} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
         <div>
           <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15, color: 'var(--ink)' }}>Total pages</div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)', marginTop: 1 }}>The last numbered page</div>
+          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2 }}>The last numbered page</div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Stepper label={'−'} onClick={() => setPages(p => Math.max(0, p - 1))} />

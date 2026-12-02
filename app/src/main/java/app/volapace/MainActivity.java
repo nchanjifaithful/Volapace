@@ -183,8 +183,9 @@ public class MainActivity extends Activity {
             String out;
             try {
                 File f = library.importUri(uri);
+                boolean existed = library.lastImportExisted;
                 Library.Row r = library.indexNow(f);
-                out = r.pages > 0 ? r.toJson().toString() : "{\"error\":\"unreadable\"}";
+                out = r.pages > 0 ? r.toJson().put("existed", existed).toString() : "{\"error\":\"unreadable\"}";
             } catch (Exception e) { out = "{\"error\":\"unreadable\"}"; }
             final String result = out;
             runOnUiThread(() -> { done.accept(result); js("window.__vp && __vp.library()"); });

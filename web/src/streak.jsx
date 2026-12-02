@@ -1,3 +1,5 @@
+// The three numbers on the card: books, pages and reading time (minutes first, then hours)
+const statTriplet = (s) => { const t = timeParts(s.secs); return [[s.books, 'books read'], [s.pages.toLocaleString(), 'pages read'], [t.n, t.unit === 'reading' ? 'spent reading' : `${t.unit} read`]]; };
 // streak.jsx — lifetime stats + shareable streak card (DOM preview + canvas PNG export)
 // Load after reader.jsx.
 
@@ -63,7 +65,7 @@ function StreakCardView({ ctx, theme }) {
         {wk.map((d, i) => (
           <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
             <div style={{ width: CARD.week.dot, height: CARD.week.dot, borderRadius: 999, background: d.done ? dot : t.off, color: theme === 'red' ? t.check : '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              {d.done && <Icon name="check" size={12} stroke={2.8} />}
+              {d.done && <Icon name="check" size={12} weight="bold" />}
             </div>
             <span style={{ fontSize: 9.5, lineHeight: '12px', color: t.sub }}>{d.l}</span>
           </div>
@@ -96,10 +98,10 @@ function StreakCardView({ ctx, theme }) {
         )}
       </>}
 
-      {[[s.books, 'books'], [s.pages.toLocaleString(), 'pages'], [s.hours, 'hours']].map(([n, l], i) => (
+      {statTriplet(s).map(([n, l], i) => (
         <React.Fragment key={l}>
           <div style={{ position: 'absolute', top: CARD.stats.num, left: P + i * ((320 - 2 * P) / 3), fontWeight: 600, fontSize: 18, lineHeight: '20px', letterSpacing: -0.4 }}>{n}</div>
-          <div style={{ position: 'absolute', top: CARD.stats.label, left: P + i * ((320 - 2 * P) / 3), fontSize: 10.5, lineHeight: '12px', color: t.sub }}>{l} read</div>
+          <div style={{ position: 'absolute', top: CARD.stats.label, left: P + i * ((320 - 2 * P) / 3), fontSize: 10.5, lineHeight: '12px', color: t.sub }}>{l}</div>
         </React.Fragment>
       ))}
     </div>
@@ -227,10 +229,10 @@ async function drawStreakCard(ctx, theme) {
   }
 
   // stats
-  [[s.books, 'books'], [s.pages.toLocaleString(), 'pages'], [s.hours, 'hours']].forEach(([n, l], i) => {
+  statTriplet(s).forEach(([n, l], i) => {
     const x = P + i * ((W - 2 * P) / 3);
     ls(-0.4 * K); text(String(n), x, CARD.stats.num, 18, 20, t.fg, 600); ls(0);
-    text(`${l} read`, x, CARD.stats.label, 10.5, 12, t.sub);
+    text(l, x, CARD.stats.label, 10.5, 12, t.sub);
   });
   return cv;
 }
@@ -264,7 +266,7 @@ function StreakScreen({ ctx, onBack }) {
   };
 
   return (
-    <div style={{ minHeight: '100%', padding: 'calc(var(--sat) + 8px) 22px calc(var(--sab) + 20px)', boxSizing: 'border-box', position: 'relative', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ minHeight: '100%', padding: 'calc(var(--sat) + 8px) 20px calc(var(--sab) + 20px)', boxSizing: 'border-box', position: 'relative', display: 'flex', flexDirection: 'column' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
         <IconBtn name="arrowLeft" size={40} onClick={onBack} />
         <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 16, color: 'var(--ink)' }}>Your streak</span>

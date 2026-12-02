@@ -16,23 +16,23 @@ function NotesScreen({ ctx = {}, openBook }) {
 
   return (
     <div style={SCREEN_PAD}>
-      <h1 style={{ ...H1, marginBottom: 4 }}>Notes</h1>
+      <div style={{ display: 'flex', alignItems: 'center', minHeight: 44 }}><h1 style={H1}>Notes</h1></div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', marginBottom: 16 }}>
         <Icon name="note" size={16} /> {nNotes} note{nNotes === 1 ? '' : 's'} &amp; highlight{nNotes === 1 ? '' : 's'} &middot; {nMarks} bookmark{nMarks === 1 ? '' : 's'}
       </div>
 
       {(nNotes + nMarks) > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 48, padding: '0 16px', borderRadius: 999, background: 'var(--fill)', border: '1px solid var(--line)', marginBottom: 14 }}>
-          <Icon name="search" size={19} style={{ color: 'var(--ink-3)' }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 48, padding: '0 16px', borderRadius: 999, background: 'var(--fill)', border: '1px solid var(--line)', marginBottom: 12 }}>
+          <Icon name="search" size={20} style={{ color: 'var(--ink-3)' }} />
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search your notes" enterKeyHint="search"
             style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontFamily: 'var(--font-ui)', fontSize: 15.5, color: 'var(--ink)' }} />
           {q && <button onClick={() => setQ('')} aria-label="Clear search" style={{ border: 'none', background: 'none', padding: 4, cursor: 'pointer', color: 'var(--ink-3)', display: 'flex' }}><Icon name="close" size={16} /></button>}
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: 8, marginBottom: 18 }}>
-        <Chip on={tab === 'notes'} onClick={() => setTab('notes')} style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="edit" size={15} />Notes &amp; highlights</Chip>
-        <Chip on={tab === 'marks'} onClick={() => setTab('marks')} style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Icon name="bookmark" size={15} />Bookmarks</Chip>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        <Chip on={tab === 'notes'} onClick={() => setTab('notes')} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Icon name="edit" size={16} />Notes &amp; highlights</Chip>
+        <Chip on={tab === 'marks'} onClick={() => setTab('marks')} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Icon name="bookmark" size={16} />Bookmarks</Chip>
       </div>
 
       {empty ? (
@@ -46,7 +46,7 @@ function NotesScreen({ ctx = {}, openBook }) {
           <BookGroupHead entry={e} count={`${items.length} note${items.length === 1 ? '' : 's'}`} onClick={() => openBook(e)} />
           <div style={{ borderRadius: 16, border: '1px solid var(--line)', background: 'var(--surface)', overflow: 'hidden' }}>
             {items.map((h, k) => (
-              <button key={h.id} onClick={() => openBook(e, h.page)} style={{ width: '100%', display: 'flex', gap: 12, padding: '13px 14px', background: 'none', border: 'none', borderBottom: k < items.length - 1 ? '1px solid var(--line)' : 'none', cursor: 'pointer', textAlign: 'left' }}>
+              <button key={h.id} onClick={() => openBook(e, h.page)} style={{ width: '100%', display: 'flex', gap: 12, padding: '12px 14px', background: 'none', border: 'none', borderBottom: k < items.length - 1 ? '1px solid var(--line)' : 'none', cursor: 'pointer', textAlign: 'left' }}>
                 <span style={{ alignSelf: 'stretch', width: 3, borderRadius: 2, background: h.text ? (HL_SWATCH[h.color] || HL_SWATCH.yellow) : 'var(--ink)', flexShrink: 0 }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   {h.text ? <div style={{ fontFamily: 'var(--font-serif)', fontSize: 15, lineHeight: 1.4, color: 'var(--ink)', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>&ldquo;{h.text}&rdquo;</div>

@@ -47,11 +47,12 @@ function applyHistory(prev, data) {
   if (fresh > 0 && next.bookId && !hasPlan(next)) Object.assign(next, streakPatch(next, next.bookId));
 
   // finishing a book: the plan's last day is done, or every reading page is ticked
-  if (next.bookId && !next.finishedAt && (hasPlan(next) || (next.readPages || []).length)) {
+  if (next.bookId && !next.finishedAt && (hasPlan(next) || (next.readPages || []).length || (!next.hasPdf && data.logPages))) {
     const list = readingList(next);
     const plan = planOf(next);
     const rs = new Set(next.readPages || []);
-    if ((hasPlan(next) && plan.finished) || (next.hasPdf && list.length > 1 && list.every(p => rs.has(p)))) {
+    const paperDone = !next.hasPdf && !hasPlan(next) && next.pages > 0 && (next.page || 1) > next.pages;
+    if ((hasPlan(next) && plan.finished) || paperDone || (next.hasPdf && list.length > 1 && list.every(p => rs.has(p)))) {
       next.finishedAt = Date.now();
       next.finished = [...(prev.finished || []).filter(f => f.id !== next.bookId), { id: next.bookId, title, pages: plan.reading, date: today }];
     }
@@ -71,6 +72,16 @@ function sumDays(ctx, from, to) { // inclusive Date range
 }
 const finishedBetween = (ctx, from, to) => (ctx.finished || []).filter(f => f.date >= dayISO(from) && f.date <= dayISO(to)).length;
 const hrs = (s) => { const h = s / 3600; return h >= 10 ? Math.round(h) : Math.round(h * 10) / 10; };
+// Reading time, minutes first: under an hour it's minutes ("25 min"), then hours and minutes
+// ("1 h 20 min"), and whole hours once it's 10 hours or more.
+function timeParts(s) {
+  const m = Math.round((s || 0) / 60);
+  if (m < 60) return { n: String(m), unit: m === 1 ? 'minute' : 'minutes', short: 'min' };
+  const h = Math.floor(m / 60), r = m % 60;
+  if (h >= 10 || r === 0) return { n: String(Math.round(m / 60)), unit: 'hours', short: 'h' };
+  return { n: `${h}h ${r}m`, unit: 'reading', short: '' };
+}
+const fmtTime = (s) => { const m = Math.round((s || 0) / 60); if (m < 60) return `${m} min`; const h = Math.floor(m / 60), r = m % 60; return h >= 10 || !r ? `${Math.round(m / 60)} h` : `${h} h ${r} min`; };
 
 function longestStreak(set) {
   const days = [...set].sort(); let best = 0, run = 0, prev = null;
@@ -105,9 +116,9 @@ const weekStart = (d = TODAY) => shiftDay(d, -((d.getDay() + 6) % 7));
 function rangeStats(ctx, range) {
   if (range === 'week') {
     const mon = weekStart();
-    const bars = Array.from({ length: 7 }, (_, k) => { const d = shiftDay(mon, k); if (d > TODAY) return { m: 'MTWTFSS'[k], v: 0, top: null, future: true }; const x = sumDays(ctx, d, d); return { m: 'MTWTFSS'[k], v: Math.round(x.s / 60), top: x.top }; });
+    const bars = Array.from({ length: 7 }, (_, k) => { const d = shiftDay(mon, k); if (d > TODAY) return { m: 'MTWTFSS'[k], v: 0, top: null, future: true }; const x = sumDays(ctx, d, d); return { m: 'MTWTFSS'[k], v: x.s, top: x.top }; });
     const cur = sumDays(ctx, mon, TODAY), prev = sumDays(ctx, shiftDay(mon, -7), shiftDay(mon, -1));
-    return { calTitle: 'This week', summary: { pages: cur.p, hours: hrs(cur.s), books: finishedBetween(ctx, mon, TODAY) }, prev: prev.p, barsTitle: 'Minutes per day', unit: 'min', bars, prevLabel: 'last week' };
+    return { calTitle: 'This week', summary: { pages: cur.p, secs: cur.s, books: finishedBetween(ctx, mon, TODAY) }, prev: prev.p, barsTitle: 'Time per day', bars, prevLabel: 'last week' };
   }
   if (range === 'month') {
     const y = TODAY.getFullYear(), mo = TODAY.getMonth(), first = new Date(y, mo, 1), last = new Date(y, mo + 1, 0).getDate();
@@ -115,18 +126,18 @@ function rangeStats(ctx, range) {
     const bars = Array.from({ length: nW }, (_, k) => {
       const a = new Date(y, mo, 1 + k * 7), b = new Date(y, mo, Math.min(last, 7 + k * 7));
       if (a > TODAY) return { m: `Wk ${k + 1}`, v: 0, top: null, future: true };
-      const x = sumDays(ctx, a, b < TODAY ? b : TODAY); return { m: `Wk ${k + 1}`, v: hrs(x.s), top: x.top };
+      const x = sumDays(ctx, a, b < TODAY ? b : TODAY); return { m: `Wk ${k + 1}`, v: x.s, top: x.top };
     });
     const cur = sumDays(ctx, first, TODAY), prev = sumDays(ctx, new Date(y, mo - 1, 1), new Date(y, mo, 0));
-    return { calTitle: first.toLocaleDateString(undefined, { month: 'long' }), summary: { pages: cur.p, hours: hrs(cur.s), books: finishedBetween(ctx, first, TODAY) }, prev: prev.p, barsTitle: 'Hours per week', unit: 'hrs', bars, prevLabel: 'last month' };
+    return { calTitle: first.toLocaleDateString(undefined, { month: 'long' }), summary: { pages: cur.p, secs: cur.s, books: finishedBetween(ctx, first, TODAY) }, prev: prev.p, barsTitle: 'Time per week', bars, prevLabel: 'last month' };
   }
   const y = TODAY.getFullYear();
   const bars = MONTH_ABBR.map((m, i) => {
     if (i > TODAY.getMonth()) return { m, v: 0, top: null };
     const x = sumDays(ctx, new Date(y, i, 1), i === TODAY.getMonth() ? TODAY : new Date(y, i + 1, 0));
-    return { m, v: hrs(x.s), top: x.top };
+    return { m, v: x.s, top: x.top };
   });
-  return { calTitle: String(y), summary: null, prev: null, barsTitle: 'Hours per month', unit: 'hrs', bars };
+  return { calTitle: String(y), summary: null, prev: null, barsTitle: 'Time per month', bars };
 }
 
 // % of days in each month this year on which the goal was met (null for future months)
@@ -166,4 +177,4 @@ function readingPace(ctx) {
 // Seconds spent in one book's reader today (for time-based daily goals)
 const bookSecsToday = (ctx, id) => { const x = logDay(ctx, dayISO(TODAY)); return (x && x.k && x.k[id]) || 0; };
 
-Object.assign(window, { bookSecsToday, logDay, weekStart, applyHistory, lifetimeStats, rangeStats, monthsMet, todayMinutes, readingPace, longestStreak, MONTH_ABBR });
+Object.assign(window, { fmtTime, timeParts, bookSecsToday, logDay, weekStart, applyHistory, lifetimeStats, rangeStats, monthsMet, todayMinutes, readingPace, longestStreak, MONTH_ABBR });

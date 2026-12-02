@@ -13,7 +13,7 @@ function BottomSheet({ children }) {
         background: 'var(--surface)', borderRadius: '28px 28px 0 0', padding: '10px 20px calc(var(--sab) + 28px)', maxHeight: 'calc(100vh - var(--sat) - 20px)', overflowY: 'auto', boxSizing: 'border-box',
         boxShadow: '0 -12px 40px rgba(0,0,0,0.22)', border: '1px solid var(--line)', borderBottom: 'none',
       }}>
-        <div style={{ width: 38, height: 5, borderRadius: 999, background: 'var(--dash)', margin: '0 auto 18px' }} />
+        <div style={{ width: 38, height: 5, borderRadius: 999, background: 'var(--dash)', margin: '0 auto 16px' }} />
         {children}
       </div>
     </div>
@@ -125,7 +125,7 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
     <div style={{ ...SCREEN_PAD, position: 'relative', paddingBottom: selecting ? 'calc(var(--sab) + 240px)' : SCREEN_PAD.paddingBottom }}
       onClick={(e) => { if (selecting && !e.target.closest('[data-book],[data-selbar]')) setSel(null); }}>
       {(
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4, position: 'relative', minHeight: 44 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'relative', minHeight: 44 }}>
           <h1 style={H1}>Library</h1>
           {ALL.length > 0 && !selecting && <IconBtn name="more" onClick={() => setMenu(m => !m)} dark={menu} />}
           {menu && <>
@@ -134,11 +134,11 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
               {[['check', 'Select books', 'Pause, finish or remove several', () => { setMenu(false); startSel(null); }],
                 ['bookmark', 'All bookmarks', 'Saved pages across books', () => { setMenu(false); openModal(<AllBookmarksSheet ctx={ctx} close={closeModal} onOpen={(e, p) => { closeModal(); openBook(e, p); }} />); }],
                 ['plus', 'Add a book', 'A PDF or a paper book', () => { setMenu(false); go('upload'); }]].map(([ic, l, sub, fn], i, arr) => (
-                <button key={l} onClick={fn} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '11px 0', background: 'none', border: 'none', borderBottom: i < arr.length - 1 ? '1px solid var(--line)' : 'none', cursor: 'pointer', textAlign: 'left' }}>
-                  <div style={{ width: 34, height: 34, borderRadius: 999, background: 'var(--fill)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon name={ic} size={17} /></div>
+                <button key={l} onClick={fn} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', background: 'none', border: 'none', borderBottom: i < arr.length - 1 ? '1px solid var(--line)' : 'none', cursor: 'pointer', textAlign: 'left' }}>
+                  <div style={{ width: 34, height: 34, borderRadius: 999, background: 'var(--fill)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon name={ic} size={18} /></div>
                   <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-ui)' }}>
                     <div style={{ fontWeight: 500, fontSize: 14.5, color: 'var(--ink)' }}>{l}</div>
-                    <div style={{ fontSize: 12, color: 'var(--ink-2)', marginTop: 1 }}>{sub}</div>
+                    <div style={{ fontSize: 12, color: 'var(--ink-2)', marginTop: 2 }}>{sub}</div>
                   </div>
                 </button>
               ))}
@@ -151,8 +151,8 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
       </div>
 
       {ALL.length > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 48, padding: '0 16px', borderRadius: 999, background: 'var(--fill)', border: '1px solid var(--line)', marginBottom: 14 }}>
-          <Icon name="search" size={19} style={{ color: 'var(--ink-3)' }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 48, padding: '0 16px', borderRadius: 999, background: 'var(--fill)', border: '1px solid var(--line)', marginBottom: 12 }}>
+          <Icon name="search" size={20} style={{ color: 'var(--ink-3)' }} />
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by title or author" enterKeyHint="search"
             style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontFamily: 'var(--font-ui)', fontSize: 15.5, color: 'var(--ink)' }} />
           {q && <button onClick={() => setQ('')} aria-label="Clear search" style={{ border: 'none', background: 'none', padding: 4, cursor: 'pointer', color: 'var(--ink-3)', display: 'flex' }}><Icon name="close" size={16} /></button>}
@@ -164,22 +164,22 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
           <div style={{ width: 64, height: 64, borderRadius: 999, background: 'var(--fill)', color: 'var(--ink-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}><Icon name="library" size={28} /></div>
           <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 17, color: 'var(--ink)' }}>Your shelf is empty</div>
           <div style={{ fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', marginTop: 6, lineHeight: 1.45 }}>Add a PDF or a paper book. PDFs in your Volapace folder appear here too.</div>
-          <div style={{ marginTop: 18 }}><Button icon="plus" onClick={() => go('upload')}>Add a book</Button></div>
+          <div style={{ marginTop: 16 }}><Button icon="plus" onClick={() => go('upload')}>Add a book</Button></div>
         </div>
       ) : <>
-      <HScroll gap={8} style={{ marginBottom: 18 }}>
-        {LIB_FILTERS.map(([k, l]) => <Chip key={k} on={filter === k} onClick={() => { setFilter(k); setOpenId(null); }} style={{ scrollSnapAlign: 'start', display: 'inline-flex', alignItems: 'center', gap: 7 }}>{GRID_STATE[k] && <span style={{ width: 8, height: 8, borderRadius: 999, background: GRID_STATE[k].solid, boxShadow: filter === k ? '0 0 0 1.5px var(--cream)' : 'none' }} />}{l}</Chip>)}
+      <HScroll gap={8} style={{ marginBottom: 16 }}>
+        {LIB_FILTERS.map(([k, l]) => <Chip key={k} on={filter === k} onClick={() => { setFilter(k); setOpenId(null); }} style={{ scrollSnapAlign: 'start', display: 'inline-flex', alignItems: 'center', gap: 8 }}>{GRID_STATE[k] && <span style={{ width: 8, height: 8, borderRadius: 999, background: GRID_STATE[k].solid, boxShadow: filter === k ? '0 0 0 1.5px var(--cream)' : 'none' }} />}{l}</Chip>)}
       </HScroll>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
         <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 17, color: 'var(--ink)', letterSpacing: -0.2 }}>
           {needle ? 'Results' : filter === 'all' ? 'All books' : label} <span style={{ color: 'var(--ink-3)', fontWeight: 500 }}>{shown.length}</span>
         </span>
-        <div style={{ display: 'flex', padding: 3, borderRadius: 999, background: 'var(--fill)', border: '1px solid var(--line)' }}>
+        <div style={{ display: 'flex', padding: 4, borderRadius: 999, background: 'var(--fill)', border: '1px solid var(--line)' }}>
           {[['grid', 'grid'], ['list', 'list']].map(([k, ic]) => (
             <button key={k} onClick={() => setView(k)} style={{ width: 36, height: 30, borderRadius: 999, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
               background: view === k ? 'var(--surface)' : 'transparent', color: view === k ? 'var(--ink)' : 'var(--ink-3)', boxShadow: view === k ? '0 1px 3px rgba(0,0,0,0.1)' : 'none', transition: 'all .15s' }}>
-              <Icon name={ic} size={17} />
+              <Icon name={ic} size={18} />
             </button>
           ))}
         </div>
@@ -217,8 +217,8 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
             {[['pause', 'Pause', canPause.length, pauseSel], ['play', 'Resume', canResume.length, resumeSel], ['bookCheck', 'Finished', canFinish.length, finishSel], ['trash', 'Remove', picked.length, removeSel]].map(([ic, l, n, fn]) => {
               const red = l === 'Remove';
               return (
-                <button key={l} onClick={fn} disabled={!n} style={{ flex: 1, border: 'none', background: 'none', padding: 0, opacity: n ? 1 : 0.35, cursor: n ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
-                  <span style={{ width: 40, height: 40, borderRadius: 999, background: red ? 'var(--sage-soft)' : 'var(--fill)', color: red ? 'var(--sage)' : 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name={ic} size={19} /></span>
+                <button key={l} onClick={fn} disabled={!n} style={{ flex: 1, border: 'none', background: 'none', padding: 0, opacity: n ? 1 : 0.35, cursor: n ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+                  <span style={{ width: 40, height: 40, borderRadius: 999, background: red ? 'var(--sage-soft)' : 'var(--fill)', color: red ? 'var(--sage)' : 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name={ic} size={20} /></span>
                   <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 11.5, color: red ? 'var(--sage)' : 'var(--ink-2)' }}>{l}{n && !red && n !== picked.length ? ` · ${n}` : ''}</span>
                 </button>
               );
@@ -248,7 +248,7 @@ function SelDot({ on, style = {} }) {
   return (
     <span style={{ width: 24, height: 24, borderRadius: 999, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
       background: on ? 'var(--sage)' : 'rgba(255,255,255,0.92)', border: on ? 'none' : '1.5px solid rgba(0,0,0,0.3)', color: '#fff', animation: on ? 'pop .2s ease-out' : 'none', ...style }}>
-      {on && <Icon name="check" size={14} stroke={3} />}
+      {on && <Icon name="check" size={14} weight="bold" />}
     </span>
   );
 }
@@ -266,14 +266,14 @@ function GridBook({ book, onClick, onHold, selecting, selected }) {
       <div style={{ position: 'relative', borderRadius: 12, outline: selecting && selected ? '2.5px solid var(--sage)' : 'none', outlineOffset: 2 }}>
         {selecting && <SelDot on={selected} style={{ position: 'absolute', left: 6, top: 6, zIndex: 2 }} />}
         <BookCover book={book} w={108} radius={10} foot={22} head={showPct ? 18 : 0} style={{ width: '100%', height: 'auto', aspectRatio: '2/3', boxShadow: 'none' }} />
-        {showPct && <span style={{ position: 'absolute', right: 6, top: 6, height: 20, padding: '0 7px', borderRadius: 999, display: 'inline-flex', alignItems: 'center', background: '#fff', color: '#141414', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 11, fontVariantNumeric: 'tabular-nums', boxShadow: '0 1px 4px rgba(0,0,0,0.25)' }}>{bookPage(book)}/{book.pages}</span>}
-        <span style={{ position: 'absolute', left: 6, bottom: 6, display: 'inline-flex', alignItems: 'center', gap: 3, height: 18, padding: st.icon ? '0 6px 0 5px' : '0 7px', borderRadius: 999,
+        {showPct && <span style={{ position: 'absolute', right: 6, top: 6, height: 20, padding: '0 8px', borderRadius: 999, display: 'inline-flex', alignItems: 'center', background: '#fff', color: '#141414', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 11, fontVariantNumeric: 'tabular-nums', boxShadow: '0 1px 4px rgba(0,0,0,0.25)' }}>{bookPage(book)}/{book.pages}</span>}
+        <span style={{ position: 'absolute', left: 6, bottom: 6, display: 'inline-flex', alignItems: 'center', gap: 4, height: 18, padding: st.icon ? '0 6px 0 5px' : '0 7px', borderRadius: 999,
           background: st.solid, color: st.solidFg, fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 9.5, boxShadow: '0 1px 4px rgba(0,0,0,0.25)' }}>
-          {st.icon && <Icon name={st.icon} size={9} stroke={2.6} />}{st.label}
+          {st.icon && <Icon name={st.icon} size={10} weight="bold" />}{st.label}
         </span>
       </div>
       <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 13.5, color: 'var(--ink)', marginTop: 8, lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{book.title}</div>
-      {!showPct && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 11.5, color: 'var(--ink-3)', marginTop: 3 }}>{book.status === 'completed' ? book.dayLabel : `${book.pages} pages`}</div>}
+      {!showPct && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 11.5, color: 'var(--ink-3)', marginTop: 4 }}>{book.status === 'completed' ? book.dayLabel : `${book.pages} pages`}</div>}
     </button>
   );
 }
@@ -302,7 +302,7 @@ function SwipeRow({ book, go, open, setOpen, onRemove, onHold, selecting, select
   const tap = () => { if (hold.fired.current) { hold.fired.current = false; return; } if (open) { setDx(0); setOpen(false); } else if (!moved) go(); };
   const act = (bg, icon, label, show, onClick) => (
     <button onClick={onClick} style={{ width: REVEAL, background: bg, border: 'none', cursor: 'pointer', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, opacity: show ? 1 : 0 }}>
-      <Icon name={icon} size={21} /><span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 11 }}>{label}</span>
+      <Icon name={icon} size={20} /><span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 11 }}>{label}</span>
     </button>
   );
 
@@ -325,9 +325,9 @@ function SwipeRow({ book, go, open, setOpen, onRemove, onHold, selecting, select
             <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15, color: 'var(--ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{book.title}</div>
             <StatusBadge status={book.status} />
           </div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{book.author ? `By ${book.author} · ` : ''}{book.pages ? `${book.pages} pages` : book.genre}</div>
+          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{book.author ? `By ${book.author} · ` : ''}{book.pages ? `${book.pages} pages` : book.genre}</div>
           {book.status !== 'unscheduled' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 9 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
               <div style={{ flex: 1 }}><ProgressBar value={book.planPct} height={5} fill="var(--ink)" /></div>
             </div>
           )}
@@ -359,7 +359,7 @@ function Avatar({ account, size = 46, onClick, style = {} }) {
   return (
     <Tag onClick={onClick} aria-label="Profile" style={{ width: size, height: size, borderRadius: 999, border: 'none', padding: 0, flexShrink: 0, overflow: 'hidden', background: 'var(--sage)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: Math.round(size * 0.38), cursor: onClick ? 'pointer' : 'default', ...style }}>
       {account && account.photo ? <img src={account.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-        : initials || <Icon name="user" size={Math.round(size * 0.45)} />}
+        : initials || <Icon name="user" size={snapIcon(size * 0.45)} />}
     </Tag>
   );
 }
@@ -367,25 +367,23 @@ function Avatar({ account, size = 46, onClick, style = {} }) {
 const sinceLabel = (s) => { if (!s) return ''; if (/^\d{4}-\d{2}-\d{2}$/.test(s)) { const d = new Date(s + 'T00:00:00'); return d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }); } return s; };
 
 function YouScreen({ theme, setTheme, openModal, closeModal, account, setAccount, ctx = {}, update, go }) {
-  const themes = [['light', 'Light', 'sun'], ['dark', 'Dark', 'moon'], ['system', 'System', 'cog']];
+  const themes = [['light', 'Light', 'sun'], ['dark', 'Dark', 'moon'], ['system', 'System', 'contrast']];
   const editAccount = () => openModal(<AccountSheet close={closeModal} account={account} onSave={setAccount} />);
   const name = (account.name || '').trim();
   const lib = useLib();
   const life = lifetimeStats(ctx);
-  const stats = [[life.booksAll, 'Total books'], [life.streak, 'Day streak'], [life.hours, 'Total hours']];
+  const tp = timeParts(life.secs);
+  const stats = [[life.booksAll, 'Total books'], [life.streak, 'Day streak'], [tp.n, tp.unit === 'reading' ? 'Time reading' : `Total ${tp.unit}`]];
   const n = notifyOf(ctx);
   const [folder, setFolder] = React.useState(() => Platform.folderInfo());
   React.useEffect(() => Platform.onResume(() => setFolder(Platform.folderInfo())), []);
   const [rescanned, setRescanned] = React.useState(false);
-  const [upd, setUpd] = React.useState(null); // null | 'checking' | result
   const changePhoto = () => openModal(<PhotoSheet close={closeModal} account={account} setAccount={setAccount} />);
-  const check = async () => { setUpd('checking'); setUpd(await Platform.checkUpdate()); };
-  const updSub = upd === 'checking' ? 'Checking GitHub…' : !upd ? `You have version ${Platform.appVersion()}` : upd.error ? upd.error : upd.newer ? `Version ${upd.latest} is available — tap to download` : `You’re up to date (${upd.current})`;
   const reminderSub = n.on ? `Daily at ${fmt12(n.time)}${n.rescue ? ` · rescue ${fmt12(n.rescueTime)}` : ''}` : 'Off';
   const iconBtn = (icon, label, onClick) => <button onClick={onClick} aria-label={label} title={label} style={{ width: 38, height: 38, borderRadius: 999, border: '1px solid var(--line)', background: 'var(--fill)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}><Icon name={icon} size={18} /></button>;
   return (
     <div style={SCREEN_PAD}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginBottom: 16 }}>
         <h1 style={H1}>Profile</h1>
         <IconBtn name="more" onClick={() => editAccount()} />
       </div>
@@ -401,7 +399,7 @@ function YouScreen({ theme, setTheme, openModal, closeModal, account, setAccount
         </div>
         <button onClick={() => editAccount()} style={{ height: 34, padding: '0 14px', borderRadius: 999, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 13, cursor: 'pointer' }}>Edit</button>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 26 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 20 }}>
         {stats.map(([v, l]) => (
           <div key={l} style={{ padding: '14px 12px', borderRadius: 16, background: 'var(--fill)' }}>
             <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 22, color: 'var(--ink)', letterSpacing: -0.5 }}>{v}</div>
@@ -411,26 +409,26 @@ function YouScreen({ theme, setTheme, openModal, closeModal, account, setAccount
       </div>
 
       <SectionHead title="Appearance" />
-      <div style={{ display: 'flex', padding: 4, borderRadius: 999, background: 'var(--fill)', border: '1px solid var(--line)', marginBottom: 26 }}>
+      <div style={{ display: 'flex', padding: 4, borderRadius: 999, background: 'var(--fill)', border: '1px solid var(--line)', marginBottom: 20 }}>
         {themes.map(([k, label, icon]) => {
           const on = theme === k;
           return (
-            <button key={k} onClick={() => setTheme(k)} style={{ flex: 1, height: 40, borderRadius: 999, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
-              background: on ? 'var(--surface)' : 'transparent', color: on ? 'var(--ink)' : 'var(--ink-2)', boxShadow: on ? '0 1px 4px rgba(0,0,0,0.1)' : 'none',
+            <button key={k} onClick={() => setTheme(k)} style={{ flex: 1, height: 40, borderRadius: 999, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+              background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--cream)' : 'var(--ink-2)',
               fontFamily: 'var(--font-ui)', fontWeight: on ? 600 : 500, fontSize: 13.5, transition: 'all .18s' }}>
-              <Icon name={icon} size={17} /> {label}
+              <Icon name={icon} size={18} /> {label}
             </button>
           );
         })}
       </div>
 
       <SectionHead title="Preferences" />
-      <div style={{ borderRadius: 'var(--card-radius)', background: 'var(--surface)', border: '1px solid var(--line)', overflow: 'hidden', marginBottom: 26 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 13, padding: '14px 16px', borderBottom: '1px solid var(--line)' }}>
+      <div style={{ borderRadius: 'var(--card-radius)', background: 'var(--surface)', border: '1px solid var(--line)', overflow: 'hidden', marginBottom: 20 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', borderBottom: '1px solid var(--line)' }}>
           <div style={{ width: 36, height: 36, borderRadius: 999, background: 'var(--fill)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon name="refresh" size={18} /></div>
           <div style={{ flex: 1 }}>
             <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 15, color: 'var(--ink)' }}>Smart catch-up</div>
-            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 1 }}>{ctx.autoCatchUp ? 'Missed pages spread automatically' : 'Ask before spreading missed pages'}</div>
+            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>{ctx.autoCatchUp ? 'Missed pages spread automatically' : 'Ask before spreading missed pages'}</div>
           </div>
           <Toggle on={!!ctx.autoCatchUp} onChange={v => update({ autoCatchUp: v })} />
         </div>
@@ -443,25 +441,26 @@ function YouScreen({ theme, setTheme, openModal, closeModal, account, setAccount
       <SectionHead title="Storage" />
       <div style={{ borderRadius: 'var(--card-radius)', background: 'var(--surface)', border: '1px solid var(--line)', overflow: 'hidden', marginBottom: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: folder.canShare ? '1px solid var(--line)' : 'none' }}>
-          <div style={{ width: 36, height: 36, borderRadius: 999, background: 'var(--fill)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginRight: 3 }}><Icon name="library" size={18} /></div>
+          <div style={{ width: 36, height: 36, borderRadius: 999, background: 'var(--fill)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginRight: 4 }}><Icon name="library" size={18} /></div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 15, color: 'var(--ink)' }}>Books folder</div>
-            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{rescanned ? `Checked · ${lib.length} book${lib.length === 1 ? '' : 's'}` : folder.shared ? 'Volapace (main storage)' : folder.path}</div>
+            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{rescanned ? `Checked · ${lib.length} book${lib.length === 1 ? '' : 's'}` : folder.shared ? 'Volapace (main storage)' : folder.path}</div>
           </div>
           {iconBtn('refresh', 'Look for new PDFs', () => { Platform.rescan(); Lib.sync(); setRescanned(true); setTimeout(() => setRescanned(false), 2200); })}
           {iconBtn('arrowRight', 'Open folder', () => Platform.openFolder())}
         </div>
         {folder.canShare && <PrefRow icon="pages" title="Use a Volapace folder" sub="Keep books in main storage, easy to find over USB" onClick={() => Platform.requestFolderAccess()} last />}
       </div>
-      <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)', margin: '0 4px 26px', lineHeight: 1.45 }}>
+      <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)', margin: '0 4px 20px', lineHeight: 1.45 }}>
         Everything stays on this phone. Volapace has no account and no sync.
       </div>
 
       <SectionHead title="About" />
       <div style={{ borderRadius: 'var(--card-radius)', background: 'var(--surface)', border: '1px solid var(--line)', overflow: 'hidden' }}>
-        <PrefRow icon="refresh" title="Check for updates" sub={updSub} onClick={() => (upd && upd.newer ? Platform.openUrl(upd.url) : check())} last />
+        <PrefRow icon="info" title="About Volapace" sub={`Version ${Platform.appVersion()} · how it works`} onClick={() => openModal(<AboutSheet close={closeModal} />)} />
+        <PrefRow icon="refresh" title="Check for updates" sub={`You have version ${Platform.appVersion()}`} onClick={() => openModal(<UpdateSheet close={closeModal} />)} last />
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 22 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 20 }}>
         <VolapaceLogo size={20} /><span style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)' }}>Volapace {Platform.appVersion()}</span>
       </div>
     </div>
@@ -484,13 +483,13 @@ function PhotoSheet({ close, account, setAccount }) {
 
 function PrefRow({ icon, title, sub, onClick, last }) {
   return (
-    <button onClick={onClick} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 13, padding: '14px 16px', background: 'none', border: 'none', borderBottom: last ? 'none' : '1px solid var(--line)', cursor: 'pointer', textAlign: 'left' }}>
+    <button onClick={onClick} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', background: 'none', border: 'none', borderBottom: last ? 'none' : '1px solid var(--line)', cursor: 'pointer', textAlign: 'left' }}>
       <div style={{ width: 36, height: 36, borderRadius: 999, background: 'var(--fill)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
         <Icon name={icon} size={18} />
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 15, color: 'var(--ink)' }}>{title}</div>
-        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</div>
       </div>
       <Icon name="chevronRight" size={18} style={{ color: 'var(--ink-3)' }} />
     </button>
@@ -500,15 +499,142 @@ function PrefRow({ icon, title, sub, onClick, last }) {
 // ════════════════════════════════════════════════════════════
 // MODALS & SHEETS
 // ════════════════════════════════════════════════════════════
+
+// A centred dialog (About, Check for updates). The app draws the dimmed backdrop; tapping it closes.
+function Popup({ children }) {
+  return (
+    <div style={{ position: 'absolute', inset: 0, zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 'calc(var(--sat) + 20px) 20px calc(var(--sab) + 20px)', boxSizing: 'border-box', pointerEvents: 'none' }}>
+      <div style={{ pointerEvents: 'auto', width: '100%', maxWidth: 380, maxHeight: '100%', overflowY: 'auto', boxSizing: 'border-box', padding: 24, borderRadius: 'var(--card-radius)', background: 'var(--surface)', border: '1px solid var(--line)', animation: 'pop .26s cubic-bezier(.2,1.1,.4,1)' }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// Check for updates: a progress bar while it asks GitHub, then the outcome.
+function UpdateSheet({ close }) {
+  const [r, setR] = React.useState(null); // null while checking
+  const [prog, setProg] = React.useState(0);
+  const run = () => {
+    setR(null); setProg(0);
+    const t0 = Date.now();
+    Platform.checkUpdate().then(x => {
+      const wait = Math.max(0, 700 - (Date.now() - t0)); // let the bar be seen
+      setTimeout(() => { setProg(100); setTimeout(() => setR(x || { error: 'Couldn’t check right now.' }), 350); }, wait);
+    });
+  };
+  React.useEffect(run, []);
+  React.useEffect(() => { // the bar creeps toward 90% until the answer comes
+    if (r || prog >= 100) return;
+    const id = setTimeout(() => setProg(p => Math.min(90, p + (90 - p) * 0.25 + 2)), 120);
+    return () => clearTimeout(id);
+  }, [prog, r]);
+  const cur = Platform.appVersion();
+  const notes = r && r.newer && r.notes ? r.notes.split('\n').map(l => l.replace(/^#+\s*|\*\*|`/g, '').replace(/^[-*]\s*/, '').trim()).filter(l => l && !/^volapace\s/i.test(l) && !/^v?\d+(\.\d+)+$/.test(l)).slice(0, 5) : [];
+  const state = !r ? 'checking' : r.error ? 'error' : r.newer ? 'new' : 'ok';
+  const title = { checking: 'Checking for updates…', ok: 'You’re up to date', new: `Version ${r && r.latest} is available`, error: 'Couldn’t check for updates' }[state];
+  const sub = { checking: `Version ${cur} on this phone`, ok: `Version ${(r && r.current) || cur} is the latest.`, new: `You have version ${(r && r.current) || cur}.`, error: r && r.error }[state];
+  const bar = state === 'checking' ? 'var(--ink)' : state === 'error' ? 'var(--ink-3)' : state === 'ok' ? 'var(--ok)' : 'var(--sage)';
+  return (
+    <Popup>
+      {/* the app, centred */}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+        <VolapaceLogo size={52} />
+        <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 700, fontSize: 22, color: 'var(--ink)', letterSpacing: -0.6, marginTop: 10 }}>Volapace</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginTop: 2 }}>Version {(r && r.current) || cur} on this phone</div>
+      </div>
+      {/* progress, then the outcome */}
+      <div style={{ height: 6, borderRadius: 999, background: 'var(--track-off)', overflow: 'hidden', margin: '20px 0 16px' }}>
+        <div style={{ height: '100%', width: `${state === 'checking' ? prog : 100}%`, borderRadius: 999, background: bar, transition: 'width .3s ease, background .3s' }} />
+      </div>
+      <div key={state} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, animation: state === 'checking' ? 'none' : 'fadeUp .25s' }}>
+        {state !== 'checking' && (
+          <span style={{ width: 22, height: 22, borderRadius: 999, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+            background: state === 'ok' ? 'var(--ok)' : state === 'new' ? 'var(--sage)' : 'var(--fill)', color: state === 'error' ? 'var(--ink-2)' : '#fff' }}>
+            <Icon name={state === 'ok' ? 'check' : state === 'new' ? 'download' : 'close'} size={12} weight="bold" />
+          </span>
+        )}
+        <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 16, color: 'var(--ink)', letterSpacing: -0.2 }}>{title}</span>
+      </div>
+      {state !== 'checking' && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', textAlign: 'center', marginTop: 4, lineHeight: 1.4 }}>{state === 'new' ? 'A newer version is ready to download.' : sub}</div>}
+      {notes.length > 0 && (
+        <div style={{ marginTop: 16, padding: '12px 14px', borderRadius: 14, background: 'var(--fill)', animation: 'fadeUp .3s' }}>
+          <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13, color: 'var(--ink)', marginBottom: 4 }}>What&rsquo;s new</div>
+          {notes.map((l, i) => <div key={i} style={{ display: 'flex', gap: 8, fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.45, marginTop: 4 }}><span style={{ color: 'var(--sage)' }}>&bull;</span><span>{l}</span></div>)}
+        </div>
+      )}
+      <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+        {state === 'new' ? <>
+          <Button variant="soft" style={{ flex: 1 }} onClick={close}>Not now</Button>
+          <Button style={{ flex: 1.4 }} icon="download" onClick={() => { Platform.openUrl(r.apk || r.url); close(); }}>Download</Button>
+        </> : state === 'error' ? <>
+          <Button variant="soft" style={{ flex: 1 }} onClick={close}>Close</Button>
+          <Button style={{ flex: 1 }} onClick={run}>Try again</Button>
+        </> : <Button full variant={state === 'ok' ? 'primary' : 'soft'} onClick={close}>{state === 'ok' ? 'Done' : 'Cancel'}</Button>}
+      </div>
+      {state === 'new' && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-3)', textAlign: 'center', marginTop: 10 }}>Installs over this version. Your books and progress stay.</div>}
+    </Popup>
+  );
+}
+
+// A PDF opened with Volapace from another app: keep it in the library, or not
+function IncomingSheet({ entry, onAdd, onCancel }) {
+  const b = entryBook(entry);
+  return (
+    <Popup>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+        <BookCover book={b} w={84} radius={8} style={{ boxShadow: 'none', border: '1px solid var(--line)' }} />
+        <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 17, color: 'var(--ink)', letterSpacing: -0.3, lineHeight: 1.25, marginTop: 12, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{b.title}</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginTop: 2 }}>PDF{b.pages ? ` · ${b.pages} pages` : ''}</div>
+        <div style={{ width: '100%', height: 1, background: 'var(--line)', margin: '16px 0' }} />
+        <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 21, color: 'var(--ink)', letterSpacing: -0.4 }}>Add to your library?</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)', marginTop: 4, lineHeight: 1.4 }}>It&rsquo;s saved in your Volapace folder, so you can plan it, read it and track your progress.</div>
+      </div>
+      <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+        <Button variant="soft" style={{ flex: 1, padding: '0 12px', whiteSpace: 'nowrap' }} onClick={onCancel}>Not now</Button>
+        <Button icon="plus" style={{ flex: 1, padding: '0 12px', whiteSpace: 'nowrap' }} onClick={onAdd}>Add book</Button>
+      </div>
+    </Popup>
+  );
+}
+
+// About: what Volapace is for, in two short paragraphs, then its key features
+function AboutSheet({ close }) {
+  const feats = ['Reading plans by pages, time or chapters', 'One shared streak across all your books', 'Highlights, notes and bookmarks', 'Progress stats and a yearly goal', 'Works fully offline, nothing leaves your phone'];
+  const para = { fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', lineHeight: 1.5, margin: '0 0 10px' };
+  return (
+    <Popup>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+        <VolapaceLogo size={44} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 700, fontSize: 21, color: 'var(--ink)', letterSpacing: -0.5 }}>Volapace</div>
+          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>Version {Platform.appVersion()}</div>
+        </div>
+      </div>
+      <p style={para}>Volapace helps you read more, and more steadily. Add a book, choose a pace, and it turns the book into a few pages a day.</p>
+      <p style={{ ...para, marginBottom: 16 }}>As you read, it tracks your pages, time and streak, so you can see your progress and adjust your plan to fit your life.</p>
+      <div style={{ paddingTop: 14, borderTop: '1px solid var(--line)' }}>
+        <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13.5, color: 'var(--ink)', marginBottom: 6 }}>Key features</div>
+        {feats.map(f => (
+          <div key={f} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0', fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink)' }}>
+            <span style={{ width: 18, height: 18, borderRadius: 999, background: 'var(--sage-soft)', color: 'var(--sage)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon name="check" size={12} weight="bold" /></span>{f}
+          </div>
+        ))}
+      </div>
+      <Button full onClick={close} style={{ marginTop: 16 }}>Close</Button>
+    </Popup>
+  );
+}
+
 function SheetHeader({ icon, title, sub }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 13, marginBottom: 20 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
       <div style={{ width: 44, height: 44, borderRadius: 999, background: 'var(--fill)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-        <Icon name={icon} size={23} />
+        <Icon name={icon} size={24} />
       </div>
       <div>
         <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 21, color: 'var(--ink)' }}>{title}</div>
-        {sub && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginTop: 1 }}>{sub}</div>}
+        {sub && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginTop: 2 }}>{sub}</div>}
       </div>
     </div>
   );
@@ -517,7 +643,7 @@ function SheetHeader({ icon, title, sub }) {
 function TimeField({ value, onChange, compact }) {
   return (
     <label style={{ display: 'flex', alignItems: 'center', gap: compact ? 6 : 10, height: 50, padding: compact ? '0 10px' : '0 14px', minWidth: 0, borderRadius: 14, background: 'var(--fill)', border: '1px solid var(--line)', cursor: 'pointer' }}>
-      {!compact && <Icon name="clock" size={19} style={{ color: 'var(--ink-2)' }} />}
+      {!compact && <Icon name="clock" size={20} style={{ color: 'var(--ink-2)' }} />}
       <input type="time" value={value} onChange={e => e.target.value && onChange(e.target.value)}
         style={{ flex: 1, minWidth: 0, width: '100%', border: 'none', outline: 'none', background: 'transparent', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 15.5, color: 'var(--ink)', colorScheme: 'light dark' }} />
     </label>
@@ -538,7 +664,7 @@ function NotificationSheet({ close, value = DEFAULT_NOTIFY, onSave }) {
         <SheetToggleRow title="Streak rescue" sub="Extra alert at 9 PM if your streak is about to break" on={nudge} onChange={setNudge} />
         {blocked && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', lineHeight: 1.4 }}>Android will ask to allow notifications when you tap Done.</div>}
       </div>
-      <div style={{ marginTop: 22 }}><Button full onClick={() => { onSave && onSave({ on, time, rescue: nudge }); close(); }}>Done</Button></div>
+      <div style={{ marginTop: 24 }}><Button full onClick={() => { onSave && onSave({ on, time, rescue: nudge }); close(); }}>Done</Button></div>
     </BottomSheet>
   );
 }
@@ -572,7 +698,7 @@ function ReadingWindowsSheet({ close, value = DEFAULT_QUIET, onSave }) {
           </div>
         </div>
         <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13, color: 'var(--ink-2)', marginBottom: 10 }}>Active days</div>
-        <div style={{ display: 'flex', gap: 7, marginBottom: 6 }}>
+        <div style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
           {Object.keys(days).map(d => {
             const sel = days[d];
             return (
@@ -585,7 +711,7 @@ function ReadingWindowsSheet({ close, value = DEFAULT_QUIET, onSave }) {
           })}
         </div>
       </>}
-      <div style={{ marginTop: 22 }}><Button full onClick={() => { onSave && onSave({ on, from, to, days }); close(); }}>Save windows</Button></div>
+      <div style={{ marginTop: 24 }}><Button full onClick={() => { onSave && onSave({ on, from, to, days }); close(); }}>Save windows</Button></div>
     </BottomSheet>
   );
 }
@@ -600,7 +726,7 @@ function AccountSheet({ close, account, onSave }) {
     <label style={{ display: 'block', padding: '10px 14px', borderRadius: 14, background: 'var(--fill)', border: '1px solid var(--line)' }}>
       <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)' }}>{label}</div>
       <input value={value} onChange={e => set(e.target.value)} {...props}
-        style={{ width: '100%', border: 'none', outline: 'none', background: 'transparent', colorScheme: 'light dark', minHeight: 24, padding: '3px 0 0', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 16, color: 'var(--ink)' }} />
+        style={{ width: '100%', border: 'none', outline: 'none', background: 'transparent', colorScheme: 'light dark', minHeight: 24, padding: '4px 0 0', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 16, color: 'var(--ink)' }} />
     </label>
   );
   return (
@@ -665,7 +791,7 @@ function ExportSheet({ close, ctx, account }) {
     <BottomSheet>
       <SheetHeader icon="upload" title="Export data" sub="A copy of your reading history" />
       <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginBottom: 8 }}>Format</div>
-      <div style={{ display: 'flex', padding: 3, borderRadius: 999, background: 'var(--fill)', marginBottom: 16 }}>
+      <div style={{ display: 'flex', padding: 4, borderRadius: 999, background: 'var(--fill)', marginBottom: 16 }}>
         {[['csv', 'CSV · spreadsheets'], ['json', 'JSON · developers']].map(([k, l]) => (
           <button key={k} onClick={() => setFmt(k)} style={{ flex: 1, height: 36, borderRadius: 999, border: 'none', cursor: 'pointer', fontFamily: 'var(--font-ui)', fontWeight: fmt === k ? 600 : 500, fontSize: 13.5, background: fmt === k ? 'var(--ink)' : 'transparent', color: fmt === k ? 'var(--cream)' : 'var(--ink-2)' }}>{l}</button>
         ))}
@@ -676,7 +802,7 @@ function ExportSheet({ close, ctx, account }) {
           <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderBottom: i < opts.length - 1 ? '1px solid var(--line)' : 'none' }}>
             <div style={{ flex: 1 }}>
               <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 15, color: 'var(--ink)' }}>{t}</div>
-              <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 1 }}>{sub}</div>
+              <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>{sub}</div>
             </div>
             <Toggle on={inc[k]} onChange={v => setInc(s => ({ ...s, [k]: v }))} />
           </div>
@@ -712,10 +838,10 @@ function YearGoalSheet({ close, value, done = 0, onSave }) {
 
 function SheetToggleRow({ title, sub, on, onChange }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 13, padding: '14px 16px', borderRadius: 14, background: 'var(--fill)', border: '1px solid var(--line)' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', borderRadius: 14, background: 'var(--fill)', border: '1px solid var(--line)' }}>
       <div style={{ flex: 1 }}>
         <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15, color: 'var(--ink)' }}>{title}</div>
-        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 1 }}>{sub}</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>{sub}</div>
       </div>
       <Toggle on={on} onChange={onChange} />
     </div>
@@ -734,7 +860,7 @@ function AllBookmarksSheet({ ctx, close, onOpen }) {
     <BottomSheet>
       <SheetHeader icon="bookmark" title="Bookmarks" sub="Saved pages across your books" />
       <div style={{ maxHeight: '55vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {books.length === 0 && <div style={{ padding: 18, borderRadius: 16, background: 'var(--fill)', fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', textAlign: 'center' }}>No bookmarks yet. Tap the bookmark in the reader to save a page.</div>}
+        {books.length === 0 && <div style={{ padding: 16, borderRadius: 16, background: 'var(--fill)', fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', textAlign: 'center' }}>No bookmarks yet. Tap the bookmark in the reader to save a page.</div>}
         {books.map(({ e, s }) => (
           <div key={e.id}>
             <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13, color: 'var(--ink-2)', margin: '0 4px 6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.title}</div>
@@ -746,7 +872,7 @@ function AllBookmarksSheet({ ctx, close, onOpen }) {
     </BottomSheet>
   );
 }
-Object.assign(window, { AllBookmarksSheet });
+Object.assign(window, { AllBookmarksSheet, IncomingSheet, UpdateSheet, AboutSheet, Popup });
 
 // ── Import: read back a Volapace export (CSV or JSON) ──
 // Reading history, streak days and finished books are restored even if none of the books are on this
@@ -854,7 +980,7 @@ function ImportSheet({ close, ctx, update, account, setAccount }) {
     } catch (e) { setState({ error: 'That doesn’t look like a Volapace export.' }); }
   };
   const r = state && typeof state === 'object' && !state.error ? state : null;
-  const line = (n, l) => n ? <div key={l} style={{ display: 'flex', justifyContent: 'space-between', padding: '11px 14px', borderBottom: '1px solid var(--line)', fontFamily: 'var(--font-ui)', fontSize: 14.5 }}><span style={{ color: 'var(--ink-2)' }}>{l}</span><b style={{ fontWeight: 600, color: 'var(--ink)' }}>{n}</b></div> : null;
+  const line = (n, l) => n ? <div key={l} style={{ display: 'flex', justifyContent: 'space-between', padding: '12px 14px', borderBottom: '1px solid var(--line)', fontFamily: 'var(--font-ui)', fontSize: 14.5 }}><span style={{ color: 'var(--ink-2)' }}>{l}</span><b style={{ fontWeight: 600, color: 'var(--ink)' }}>{n}</b></div> : null;
   return (
     <BottomSheet>
       <SheetHeader icon="download" title="Import data" sub="From a Volapace CSV or JSON export" />
