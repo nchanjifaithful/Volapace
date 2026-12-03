@@ -28,7 +28,6 @@ final class Bridge {
 
     @JavascriptInterface public String listFiles() { return act.library.listJson(); }
     @JavascriptInterface public void rescan() { act.library.scan(); }
-    @JavascriptInterface public String folderLabel() { return act.library.folderLabel(); }
     @JavascriptInterface public String takeIncoming() { return act.takeIncoming(); }
 
     @JavascriptInterface public void pickPdf(String cb) { act.runOnUiThread(() -> act.pickPdf(cb)); }
