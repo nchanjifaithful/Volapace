@@ -1,62 +1,15 @@
-// plan-views.jsx — the plan as a calendar: shared by plan review (Summary), Plan ready (Welcome) and the
+// The plan as a calendar: shared by plan review (Summary), Plan ready (Welcome) and the
 // book page's Schedule. Everything is computed from the plan (planSchedule) and the phone's own date.
 
-// The date of each plan day. Finished days keep the day they were finished; the next day to read is today
-// (tomorrow once today's reading is done); the rest follow on reading days, skipping rest days.
-function planDates(ctx, sched = planSchedule(ctx)) {
-  const N = sched.length, rest = restDaysOf(ctx);
-  const done = ctx.doneDays || 0;
-  const f = done < N ? done : N;
-  const todayDone = done > 0 && bookDoneToday(ctx);
-  return sched.map((d, i) => {
-    if (d.doneOn) return new Date(d.doneOn + 'T00:00:00');
-    if (i < f) return shiftDay(TODAY, i - f);
-    const k = i - f + (todayDone ? 1 : 0);
-    return k === 0 ? TODAY : addReadingDays(TODAY, k, rest);
-  });
-}
-
-// Chapter numbers a day covers, short: "Ch 3" or "Ch 3–4"
-function chShort(from, to, chs) {
-  if (!chs || !chs.length) return '';
-  const idx = (p) => { let k = -1; chs.forEach((c, i) => { if (c.page <= p) k = i; }); return k; };
-  const a = Math.max(0, idx(from)), b = idx(to);
-  if (b < 0) return '';
-  return a === b ? `Ch ${b + 1}` : `Ch ${a + 1}–${b + 1}`;
-}
-
-// The plan's unit, for labels on days and in headers
-function planUnit(ctx, chs) {
-  const plan = planOf(ctx);
-  if (plan.goalType === 'time') return { kind: 'time', per: 'Minutes per day', day: () => `${plan.minutes}m` };
-  if (plan.goalType === 'chapters' && chs && chs.length) return { kind: 'chapters', per: 'Chapters per day', day: (d) => chShort(d.from, d.to, chs) || `${d.count} pg` };
-  return { kind: 'pages', per: 'Pages per day', day: (d) => `${d.count} pg` };
-}
-
-const sameDay = (a, b) => a.toDateString() === b.toDateString();
-const mondayOf = (d) => shiftDay(d, -((d.getDay() + 6) % 7));
-const shortRange = (a, b) => a.getMonth() === b.getMonth() ? `${MONTHS[a.getMonth()]} ${a.getDate()}–${b.getDate()}` : `${MONTHS[a.getMonth()]} ${a.getDate()}–${MONTHS[b.getMonth()]} ${b.getDate()}`;
-
-// Every calendar day the plan spans, with what happens on it.
-// { date, i (plan day or -1), status: 'done' | 'skipped' | 'today' | 'upcoming' | 'rest' | null, finish }
-function planDays(ctx, sched = planSchedule(ctx)) {
-  const dates = planDates(ctx, sched);
-  if (!dates.length) return { cells: [], dates, sched };
-  const byDay = new Map();
-  dates.forEach((d, i) => byDay.set(dayISO(d), i)); // reading ahead can finish two days on one date: the later one shows
-  const first = dates.reduce((a, d) => d < a ? d : a, dates[0]), last = dates.reduce((a, d) => d > a ? d : a, dates[0]);
-  const rest = new Set(restDaysOf(ctx)), focus = (ctx.doneDays || 0) < sched.length ? (ctx.doneDays || 0) : -1;
-  const lastIdx = sched.length - 1, cells = [];
-  for (let d = new Date(first); d <= last; d = shiftDay(d, 1)) {
-    const i = byDay.has(dayISO(d)) ? byDay.get(dayISO(d)) : -1;
-    const st = i < 0 ? (rest.has(d.getDay()) ? 'rest' : null) : sched[i].status === 'done' ? 'done' : sched[i].status === 'skipped' ? 'skipped' : i === focus && sameDay(d, TODAY) ? 'today' : 'upcoming';
-    cells.push({ date: new Date(d), i, status: st, finish: i === lastIdx });
-  }
-  return { cells, dates, sched, first, last };
-}
+import React from 'react';
+import { MONTHS, WDAYS, dayISO, mondayOf, shiftDay, shortRange } from '../core/dates.js';
+import { plural } from '../core/format.js';
+import { planDays, planSchedule, planUnit } from '../core/plan.js';
+import { TODAY } from '../core/platform.js';
+import { HScroll, Icon, Segmented } from '../ui/theme.jsx';
 
 // One day in a calendar grid
-function CalCell({ c, label, h = 46, faded }) {
+export function CalCell({ c, label, h = 46, faded }) {
   if (!c) return <div style={{ height: h }} />;
   const st = c.status, on = st === 'today', dn = st === 'done';
   const bg = on ? 'var(--sage)' : dn ? 'var(--ink)' : st === 'upcoming' || st === 'skipped' ? 'var(--fill)' : 'transparent';
@@ -73,7 +26,7 @@ function CalCell({ c, label, h = 46, faded }) {
 }
 
 // Mon–Sun calendar of the given cells (empty slots before the first day and after the last)
-function PlanCalendar({ cells, unit, sched, h, match }) {
+export function PlanCalendar({ cells, unit, sched, h, match }) {
   if (!cells.length) return null;
   const lead = (cells[0].date.getDay() + 6) % 7;
   const slots = [...Array(lead).fill(null), ...cells];
@@ -91,14 +44,14 @@ function PlanCalendar({ cells, unit, sched, h, match }) {
 }
 
 // A legend dot and its label
-const LegendDot = ({ color, dashed, label }) => (
+export const LegendDot = ({ color, dashed, label }) => (
   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
     <span style={{ width: 8, height: 8, borderRadius: 999, background: dashed ? 'transparent' : color, border: dashed ? '1px dashed var(--ink-3)' : 'none' }} />{label}
   </span>
 );
 
 // Long plans on Plan ready: a milestone at each quarter, written as amounts of the book
-function PlanMilestones({ sched, dates }) {
+export function PlanMilestones({ sched, dates }) {
   const N = sched.length;
   if (N < 4) return null;
   const total = sched.reduce((a, d) => a + d.count, 0);
@@ -126,7 +79,8 @@ function PlanMilestones({ sched, dates }) {
 // ── The book page's Schedule: every day of the plan as a list (by week, or by month for long plans) or
 // a calendar (one month at a time for long plans). The choice of list or grid is remembered.
 const LONG_WEEKS = 6; // plans spanning more weeks than this are shown month by month
-function ScheduleSection({ ctx, chs, go }) {
+
+export function ScheduleSection({ ctx, chs, go }) {
   const sched = planSchedule(ctx);
   const { cells, dates, first, last } = planDays(ctx, sched);
   const unit = planUnit(ctx, chs);
@@ -296,5 +250,3 @@ function MonthList({ months, sched, openRead, match }) {
     </div>
   );
 }
-
-Object.assign(window, { CalCell, planDates, planDays, planUnit, chShort, PlanCalendar, PlanMilestones, ScheduleSection, LegendDot, CalLegend, mondayOf, shortRange, LONG_WEEKS });

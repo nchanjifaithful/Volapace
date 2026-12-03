@@ -1,7 +1,19 @@
-// notes.jsx — the Notes tab: every highlight, note and bookmark, grouped by book. Tapping a note opens
-// it in full (NoteView), without the book; a bookmark opens the reader at its page. Load after reader-view.jsx.
+// The Notes tab: every highlight, note and bookmark, grouped by book. Tapping a note opens
+// it in full (NoteView), without the book; a bookmark opens the reader at its page.
 
-function NotesScreen({ ctx = {}, update, openBook, openModal, closeModal }) {
+import React from 'react';
+import { entryBook } from '../core/books.js';
+import { plural } from '../core/format.js';
+import { HL_KEYS, HL_SWATCH } from '../core/highlights.js';
+import { Lib, PdfStore, useLib } from '../core/library.js';
+import { Platform } from '../core/platform.js';
+import { BookmarkList } from '../ui/bookmarks.jsx';
+import { BookCover } from '../ui/covers.jsx';
+import { H1, SCREEN_PAD } from '../ui/layout.jsx';
+import { BottomSheet } from '../ui/sheets.jsx';
+import { Button, Icon, Segmented } from '../ui/theme.jsx';
+
+export function NotesScreen({ ctx = {}, update, openBook, openModal, closeModal }) {
   const view = (h, e) => openModal(<NoteView h={h} entry={e} ctx={ctx} update={update} close={closeModal} openBook={openBook} />);
   const lib = useLib();
   const [tab, setTab] = React.useState('notes');
@@ -148,6 +160,7 @@ function NoteView({ h, entry, ctx, update, close, openBook }) {
 
 // Color groups for Notes → Sort by color. Page notes (no highlighted text) come last.
 const NOTE_GROUPS = [['yellow', 'Yellow'], ['green', 'Green'], ['blue', 'Blue'], ['pink', 'Pink'], ['note', 'Page notes']];
+
 const noteGroupOf = (h) => !h.text ? 'note' : h.color === 'red' ? 'pink' : (HL_KEYS.includes(h.color) ? h.color : 'yellow');
 
 // One highlight or note. With book, the book's title leads the details line (when grouped by colour).
@@ -178,5 +191,3 @@ function BookGroupHead({ entry, count, onClick }) {
     </button>
   );
 }
-
-Object.assign(window, { NotesScreen, BookGroupHead, NoteRow, NoteView });

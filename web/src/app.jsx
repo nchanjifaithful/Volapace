@@ -1,23 +1,57 @@
-// app.jsx — Volapace shell: onboarding + 4-tab app, theming, modals, persistence, Android integration
+// The app shell: onboarding, the four tabs, screens, sheets, persistence and the Android hooks
+// (back button, widget, reminders, "Open with").
+
+import React from 'react';
+import { dayISO } from './core/dates.js';
+import { plural } from './core/format.js';
+import { Lib, PdfStore, clearBook, pickBook } from './core/library.js';
+import { activeBooks, behindOf, freeBooks, startPageOf } from './core/plan.js';
+import { Platform, TODAY } from './core/platform.js';
+import { notifyOf, quietOf } from './core/settings.js';
+import { applyHistory } from './core/stats.js';
+import { doneSet, streakCount } from './core/streak.js';
+import { ReaderScreen } from './reader/reader.jsx';
+import { IncomingSheet, ScanScreen, UploadScreen } from './screens/add-book.jsx';
+import { PlanScreen } from './screens/book.jsx';
+import { LibraryScreen } from './screens/library.jsx';
+import { NotesScreen } from './screens/notes.jsx';
+import { HelloScreen } from './screens/onboarding/hello.jsx';
+import { AppSplash, IntroScreen } from './screens/onboarding/intro.jsx';
+import { RemindersScreen } from './screens/onboarding/reminders.jsx';
+import { SummaryScreen, WelcomeScreen } from './screens/onboarding/summary.jsx';
+import { PaceScreen } from './screens/pace.jsx';
+import { YouScreen } from './screens/profile.jsx';
+import { ProgressScreen } from './screens/progress.jsx';
+import { StreakScreen } from './screens/streak.jsx';
+import { TodayScreen } from './screens/today.jsx';
+import { PhoneShell, TabBar } from './ui/shell.jsx';
+import { Icon } from './ui/theme.jsx';
 
 const ACCENT = '#D90429';
+
 const TABS = ['today', 'progress', 'notes', 'library', 'you'];
+
 const PUSHED = ['book', 'reader', 'streak'];
+
 const FULL = ['reader', 'intro', 'welcome', 'streak']; // screens that fill the viewport exactly
 
 // A plan being set up (Pace → Reminders → Summary) is a draft until Start. Leaving the setup without
 // starting puts the book back exactly as it was: no plan if it had none, or its old plan.
 const PLAN_KEYS = ['days', 'ppd', 'doneDays', 'goalType', 'chPerDay', 'minutes', 'mode', 'restDays', 'planStart', 'planVer', 'planDays', 'dayDates', 'skip', 'finishedAt', 'paused', 'planStartDate', 'planAnchor', 'planBy', 'page'];
+
 const SETUP = ['pace', 'reminders', 'summary', 'welcome'];
+
 function endDraft(c) {
   if (!c.planDraft) return c;
   const n = { ...c }; PLAN_KEYS.forEach(k => delete n[k]); delete n.planDraft; delete n.draftPrev;
   return { ...n, ...(c.draftPrev || {}) };
 }
+
 const readJSON = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
+
 const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
-function App() {
+export function App() {
   const [ctx, setCtx] = React.useState(() => endDraft(readJSON('vp_ctx', {}))); // the app never reopens inside a plan setup
   // A fresh start always opens on Today (or the first steps, before there's anything to read)
   const [screen, setScreen] = React.useState(() => {
@@ -25,7 +59,7 @@ function App() {
     return Lib.list().length || readJSON('vp_ctx', {}).days || localStorage.getItem('vp_skip_add') ? 'today' : 'upload';
   });
   const [themeMode, setThemeMode] = React.useState(() => localStorage.getItem('vp_theme') || 'system');
-  const [account, setAccountRaw] = React.useState(() => ({ name: '', email: '', since: '', ...readJSON('vp_account', {}) }));
+  const [account, setAccountRaw] = React.useState(() => ({ name: '', since: '', ...readJSON('vp_account', {}) }));
   const [anim, setAnim] = React.useState('in');
   const [modal, setModal] = React.useState(null);
   const [libSel, setLibSel] = React.useState(null); // Library: ids of selected books, or null when not selecting
@@ -273,5 +307,3 @@ function App() {
     </div>
   );
 }
-
-ReactDOM.createRoot(document.getElementById('root')).render(<App />);

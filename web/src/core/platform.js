@@ -1,10 +1,11 @@
-// platform.jsx — bridge to the Android shell (window.VPNative), with a browser fallback for development.
+// Bridge to the Android shell (window.VPNative), with a browser fallback for development.
 // Everything here is on-device: no network calls anywhere in the app.
 
-// The real date, as a local calendar day. The app reloads itself when the day changes (see app.jsx).
-const TODAY = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })();
+import { PDF_OPTS, coverDataURL, loadPdfJs } from './library.js';
 
-const Platform = (() => {
+export const TODAY = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })();
+
+export const Platform = (() => {
   const N = window.VPNative || null;
   const subs = { library: new Set(), resume: new Set() };
   const pending = {};
@@ -154,7 +155,6 @@ const Platform = (() => {
   };
 })();
 
-const blobToB64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
-const textToB64 = (s) => { const u = new TextEncoder().encode(s); let bin = ''; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(bin); };
+export const blobToB64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
 
-Object.assign(window, { TODAY, Platform, blobToB64, textToB64 });
+export const textToB64 = (s) => { const u = new TextEncoder().encode(s); let bin = ''; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(bin); };

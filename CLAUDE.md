@@ -31,9 +31,9 @@ node build.mjs --dev   # readable build; plain `npm run build` minifies
 node serve.mjs         # http://localhost:5178
 ```
 
-- `build.mjs` compiles `web/src/*.jsx` with esbuild and writes everything to `app/src/main/assets/www/`, which is gitignored and generated.
+- `build.mjs` bundles `web/src/main.jsx` (ES modules, React from npm) with esbuild into `app.js` and writes everything to `app/src/main/assets/www/`, which is gitignored and generated. `--dev` builds are unminified with an inline source map and define `DEV = true`.
 - In the desktop app's browser pane, use `preview_start` with the `volapace-web` config in `.claude/launch.json`, then switch the viewport to mobile.
-- In a browser, `platform.jsx` falls back to IndexedDB for PDFs and `<a download>` for files. No `window.VPNative` means browser mode.
+- In a browser, `core/platform.js` falls back to IndexedDB for PDFs and `<a download>` for files. No `window.VPNative` means browser mode.
 - npm 11 prints an "install-scripts" warning on `npm ci`. It's harmless: esbuild ships its binary as a package.
 
 ## Release flow
@@ -62,23 +62,29 @@ app/src/main/java/app/volapace/
                         Receivers: ReminderReceiver, BootReceiver. ShareProvider serves files to the share sheet.
   StreakWidget.java     Home-screen streak widget (layout/widget_streak.xml). The UI sends the goal days via
                         setWidget(); the widget computes the streak against the phone's date.
-web/src/ (load order is in build.mjs — the files share globals, as in the prototype; no imports)
-  platform.jsx          JS side of the bridge + browser fallback. Defines TODAY (real local date).
-  theme.jsx, logo.jsx   Design atoms and icons; the logo (flat colours, no gradients) and <Brand>.
-  library-data.jsx      BookCover, entryBook() (library entry → book model), status meta. No sample books.
-  reader.jsx            Lib (library + sync with the folder index), PdfStore (open docs), BOOK_FIELDS,
-                        planSchedule()/planOf() (all plan math), streaks, PdfPage renderer.
-  reader-view.jsx       The reader: paging/vertical scroll, pinch + double-tap zoom, page ticks, day-end
-                        markers, persistent search with on-page hits, ⋮ menu, notes, timer.
-  stats.jsx             applyHistory() (reading log), lifetimeStats, rangeStats (calendar weeks/months).
-  plan-views.jsx        The plan as a calendar: planDates()/planDays() (a date and status for every plan day),
-                        PlanCalendar, PlanMilestones, ScheduleSection (list/grid; month view for long plans).
-  screens1–5.jsx        Upload/paper book, Pace (incl. chapters a day), Plan/book page (⋮ quick actions),
-                        Today (one card per active book)/Progress, Library/Profile, sheets, CSV/JSON import.
-  notes.jsx             Notes tab: highlights, notes and bookmarks across books.
-  onboarding.jsx        Splash, intro, name & reader type, reminders & rest days, summary, welcome animation.
-  streak.jsx            Streak screen and share card (DOM preview + canvas PNG).
-  shell.jsx, app.jsx    Full-screen shell, routing, persistence, reminders sync, FAB, back button.
+web/src/  ES modules: every file imports what it uses. core/ has no UI, ui/ is shared pieces, screens/ and
+          reader/ are the screens. Dependencies point downward: screens → ui → core.
+  main.jsx              Entry: renders <App />; dev builds install the test-book seed (dev/seed.js).
+  app.jsx               Routing, screens and sheets, persistence (ctx, flushSnap), reminders/widget sync, back button.
+  core/platform.js      JS side of the bridge + browser fallback. Defines TODAY (real local date).
+  core/library.js       Lib (library + sync with the folder index), PdfStore (open docs), BOOK_FIELDS, pdf.js loading.
+  core/books.js         entryBook() (library entry → book model), status meta, generated cover styles.
+  core/plan.js          All plan math: planSchedule()/planOf(), owed/behind/catch-up, rest days, planDates()/
+                        planDays() (a date and status for every plan day), active and no-plan books.
+  core/streak.js        doneDates, streakCount, markTodayDone. core/stats.js: applyHistory() (reading log),
+                        lifetimeStats, rangeStats. core/dates.js, core/format.js (plural, fmtTime), core/settings.js,
+                        core/highlights.js (colours, lineRects), core/data-io.js (CSV/JSON export and import).
+  ui/theme.jsx          Design tokens, icons and atoms. ui/layout (H1, ScreenTop, Group/Row, Avatar), ui/sheets
+                        (BottomSheet, Popup), ui/fields, ui/covers (BookCover), ui/pdf-page (PdfPage, PagePicker),
+                        ui/progress (StreakWeek), ui/bookmarks, ui/logo (<Brand>), ui/shell (PhoneShell, TabBar).
+  screens/              today, progress, library, profile (+ profile-sheets), notes, book (the book page and its
+                        plan sheets), schedule (PlanCalendar, ScheduleSection), pace, add-book (PDF, physical
+                        book, "Add to library?"), streak (+ streak-card: DOM preview + canvas PNG),
+                        onboarding/ (intro, hello, reminders, summary + welcome).
+  reader/reader.jsx     The reader: paging/vertical scroll, pinch + double-tap zoom, page ticks, day-end markers,
+                        ⋮ menu, timer. reader/sheets (contents, search, display, go to, note), reader/text (outline,
+                        page text, search), reader/selection (selection + highlight bars), reader/tour.
+  dev/seed.js           Test books for the browser (dev builds only).
 ```
 
 ## How state works
@@ -90,7 +96,7 @@ web/src/ (load order is in build.mjs — the files share globals, as in the prot
 - The plan is derived, never stored as screen state: `planSchedule(ctx)` builds the days from `days`, `doneDays`, `planDays` (`counts`, `skipped`) and `planVer`. `markTodayDone()` advances `doneDays` and adds today to `doneDates`.
 - Falling behind: `behindOf(s)` compares `doneDays` with the reading days since the plan's `planAnchor` (`{ date, done }`, else `planStartDate`). Anything that re-plans, resumes or catches up must reset the anchor with `reanchor(s)` (or `{ date: today, done: 0 }` when `doneDays` goes back to 0), or the plan will look behind. `startPageOf(s)` is where the reader opens.
 - Pages ticked as read: `ctx.readPages`. Rest days: `ctx.restDays` (array of weekday numbers; older plans used `catchUp`). New plans are drafts (`planDraft`) until Summary → Start.
-- Global settings: `notify` (on, time, rescue, rescueTime), `quiet`, `yearGoal`, `autoCatchUp`. Profile: localStorage `vp_account` (name, email, ISO `since`, `photo` data URL).
+- Global settings: `notify` (on, time, rescue, rescueTime), `quiet`, `yearGoal`, `autoCatchUp`. Profile: localStorage `vp_account` (name, ISO `since`, `readerType`, `photo` data URL).
 
 ## Product rules agreed with the user
 
@@ -103,17 +109,18 @@ web/src/ (load order is in build.mjs — the files share globals, as in the prot
 
 - Strings in JSX attributes don't decode HTML entities, and JSX text doesn't decode `\u` escapes. Use `{'\u2019'}` in attributes and `&rsquo;` in text.
 - Big shell heredocs with curly quotes or `\u` escapes have broken in this environment. Use the file tools for large edits.
+- New code: import what you use and export only what other files need. A name used without an import fails only when that code runs, so after moving code, open every screen it touches. Keep core/ free of UI imports.
 - Screens that fill the viewport exactly (reader, intro, welcome, streak) are listed in `FULL` in `app.jsx`.
 - Use `var(--sat)` / `var(--sab)` for top and bottom spacing, not fixed iPhone values.
 - To test PDFs in the browser, put a generated PDF into IndexedDB `volapace-dev`/`files` and call `window.__vp.library()`.
-- Test books: open `http://localhost:5178/?seed` (or run `__vpSeed()`) in a dev build. `web/src/dev-seed.jsx` adds 8 books, one per case (4 days behind, 1 day behind, on track, done today, deadline + rest days, no plan with highlights, saved, paper book behind) and a streak. It's only in `node build.mjs --dev` builds, never the APK. Two tabs on the same origin share storage and overwrite each other; use `http://127.0.0.1:5178/?seed` for a separate one.
+- Test books: open `http://localhost:5178/?seed` (or run `__vpSeed()`) in a dev build. `web/src/dev/seed.js` adds 8 books, one per case (4 days behind, 1 day behind, on track, done today, deadline + rest days, no plan with highlights, saved, paper book behind) and a streak. It's only in `node build.mjs --dev` builds (`DEV`), never the APK. Two tabs on the same origin share storage and overwrite each other; use `http://127.0.0.1:5178/?seed` for a separate one.
 - Catching up: `owedOf(s)` is every plan day owed by the end of today; `behindOf(s)` is the same minus the case where only today's own reading is left. `bookDoneToday(s)` is true only when nothing is owed, so finishing missed days doesn't count as today being done (`touchedToday` is the raw "a day was finished today").
-- Highlights are stored as page-relative rects merged into one bar per line (`lineRects` in reader-view.jsx, also applied when drawing older ones). While a selection exists, the reader root has `vp-selecting`, which stretches each text layer's `.endOfContent` so drag-selecting doesn't jump (the pdf.js viewer trick).
+- Highlights are stored as page-relative rects merged into one bar per line (`lineRects` in core/highlights.js, also applied when drawing older ones). While a selection exists, the reader root has `vp-selecting`, which stretches each text layer's `.endOfContent` so drag-selecting doesn't jump (the pdf.js viewer trick).
 - Never tested on a real phone yet: All-files-access folder move, Check for updates, the reader's own selection bar (Android's menu emptied in ReaderWebView), Read aloud, the streak widget, Import from a file, the "Add to library?" sheet after Open with Volapace (the shell adds `existed` to the incoming JSON; in a browser, test with `window.__vpIncoming({ id, title, pages, existed: false })`).
 - Chapters come only from the PDF outline or from starts marked by hand (`entry.chapters` with `chManual`, set by `PdfStore.setChapters`). Nothing is guessed from page text; `Lib.heal()` drops older guessed lists.
-- Spacing uses one scale; the layout tokens are `SP` in theme.jsx (20 page edge, 16 card padding, 12 between cards, 20 between sections). Icons: `ICON_PATHS` on a 24 grid, sizes from `ICON_SCALE`, emphasis with `weight="bold"`.
-- Shared atoms in theme.jsx, use them instead of hand-built copies: `Segmented` (every switch), `BackBtn` (every back button), `TextBtn` (Skip, Change pace, Just read), `Button` (`size="sm"` for in-card actions; variants primary, accent, soft, outline, onAccent, onAccentOutline), `IconBtn` (always pass `label`), `SectionHead` (an `action` without `onAction` is a plain count). Counts go through `plural(n, word)`. Short messages and Undo use `Platform.toast(text, { icon, action })`, the app's bottom bar. Figures without real data show a dash, never a made-up number. The app uses US spelling (color, favorites).
-- Reader zoom (reader-view.jsx): pinch uses touch events (non-passive, so the WebView can't scroll or cancel mid-pinch). While pinching, only a transform is applied (`zoomFrame`); on release the zoom changes and the layout effect scrolls so the anchor page lands where the preview drew it. Swipe mode keeps one strip element at every zoom so the page never re-mounts. Test in a browser by dispatching `TouchEvent`s on the reader's scroll area.
+- Spacing uses one scale; the layout tokens are `SP` in ui/theme.jsx (20 page edge, 16 card padding, 12 between cards, 20 between sections). Icons: `ICON_PATHS` on a 24 grid, sizes from `ICON_SCALE`, emphasis with `weight="bold"`.
+- Shared atoms in ui/theme.jsx (and ui/layout, ui/sheets, ui/fields), use them instead of hand-built copies: `Segmented` (every switch), `BackBtn` (every back button), `TextBtn` (Skip, Change pace, Just read), `Button` (`size="sm"` for in-card actions; variants primary, accent, soft, outline, onAccent, onAccentOutline), `IconBtn` (always pass `label`), `SectionHead` (an `action` without `onAction` is a plain count). Counts go through `plural(n, word)` (core/format.js). Short messages and Undo use `Platform.toast(text, { icon, action })`, the app's bottom bar. Figures without real data show a dash, never a made-up number. The app uses US spelling (color, favorites).
+- Reader zoom (reader/reader.jsx): pinch uses touch events (non-passive, so the WebView can't scroll or cancel mid-pinch). While pinching, only a transform is applied (`zoomFrame`); on release the zoom changes and the layout effect scrolls so the anchor page lands where the preview drew it. Swipe mode keeps one strip element at every zoom so the page never re-mounts. Test in a browser by dispatching `TouchEvent`s on the reader's scroll area.
 - A plan being set up is a draft (`planDraft`, with the old plan in `draftPrev`). Leaving Pace / Reminders / Summary without Start calls `endDraft()` in app.jsx and the book goes back to how it was.
 - The Write/Edit tools turn `’`-style escapes into real characters. That's fine in new code, but exact-match edits of existing lines that contain escapes need the escaped form.
 

@@ -1,7 +1,20 @@
-// screens1.jsx — Add a book (PDF / paper)
+// Adding a book: pick a PDF, set up a physical book (title, pages, cover), and the
+// "Add to library?" sheet after "Open with Volapace".
 
-// ── Screen 1: Add a book ────────────────────────────────────
-function UploadScreen({ go, startBook, openBook, onClose, onSkip }) {
+import React from 'react';
+import { COVER_THEMES, entryBook } from '../core/books.js';
+import { plural } from '../core/format.js';
+import { Lib, PdfStore, useLib } from '../core/library.js';
+import { Platform } from '../core/platform.js';
+import { BookCover } from '../ui/covers.jsx';
+import { Stepper } from '../ui/fields.jsx';
+import { ScreenTop } from '../ui/layout.jsx';
+import { Brand } from '../ui/logo.jsx';
+import { ProgressCard } from '../ui/progress.jsx';
+import { Popup } from '../ui/sheets.jsx';
+import { BackBtn, Button, HScroll, Icon, SectionHead, TextBtn } from '../ui/theme.jsx';
+
+export function UploadScreen({ go, startBook, openBook, onClose, onSkip }) {
   const mine = useLib();
   // books that could get a plan: in the library, no plan yet, not finished (most recent first)
   const recent = mine.filter(e => !e.hidden).map(e => entryBook(e)).filter(b => !b.planned && b.status !== 'completed')
@@ -63,10 +76,10 @@ function UploadScreen({ go, startBook, openBook, onClose, onSkip }) {
   );
 }
 
-// ── Screen 2: A physical book ───────────────────────────────
+// ── A physical book: title and author, pages, cover ──
 // Three short steps, one at a time: the book (title, then author), how many pages, and its cover (a photo
 // of your copy, or one of the cover styles). It's tracked by recording the pages you read.
-function ScanScreen({ back, startBook }) {
+export function ScanScreen({ back, startBook }) {
   const [step, setStep] = React.useState(0); // 0: the book · 1: pages · 2: cover
   const [title, setTitle] = React.useState('');
   const [author, setAuthor] = React.useState('');
@@ -142,13 +155,6 @@ function ScanScreen({ back, startBook }) {
     </div>
   );
 }
-function Stepper({ label, onClick }) {
-  return (
-    <button onClick={onClick} style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 999, border: '1px solid var(--line)', background: 'var(--fill)', color: 'var(--ink)', fontFamily: 'var(--font-ui)', fontSize: 22, fontWeight: 500, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}>{label}</button>
-  );
-}
-
-Object.assign(window, { UploadScreen, ScanScreen, Stepper });
 
 // Where PDFs come from, and (until it's allowed) a way to use a top-level Volapace folder
 function FolderHint({ style = {} }) {
@@ -161,4 +167,24 @@ function FolderHint({ style = {} }) {
     </div>
   );
 }
-Object.assign(window, { FolderHint });
+
+// A PDF opened with Volapace from another app: keep it in the library, or not
+export function IncomingSheet({ entry, onAdd, onCancel }) {
+  const b = entryBook(entry);
+  return (
+    <Popup>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+        <BookCover book={b} w={84} radius={8} style={{ boxShadow: 'none', border: '1px solid var(--line)' }} />
+        <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 17, color: 'var(--ink)', letterSpacing: -0.3, lineHeight: 1.25, marginTop: 12, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{b.title}</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginTop: 2 }}>PDF{b.pages ? ` · ${plural(b.pages, 'page')}` : ''}</div>
+        <div style={{ width: '100%', height: 1, background: 'var(--line)', margin: '16px 0' }} />
+        <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 21, color: 'var(--ink)', letterSpacing: -0.4 }}>Add to your library?</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)', marginTop: 4, lineHeight: 1.4 }}>It&rsquo;s saved in your Volapace folder, so you can plan it, read it and track your progress.</div>
+      </div>
+      <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+        <Button variant="soft" style={{ flex: 1, padding: '0 12px', whiteSpace: 'nowrap' }} onClick={onCancel}>Not now</Button>
+        <Button icon="plus" style={{ flex: 1, padding: '0 12px', whiteSpace: 'nowrap' }} onClick={onAdd}>Add book</Button>
+      </div>
+    </Popup>
+  );
+}

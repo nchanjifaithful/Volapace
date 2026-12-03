@@ -1,17 +1,24 @@
-// screens3.jsx — The Plan (daily timeline, recalculator, confetti)
+// The book page: header, today's reading, the schedule, bookmarks, and the plan sheets
+// (edit, recalibrate, catch up, reset, delete, remove).
 
-// Chapter labels come from the PDF's own outline (PdfStore.chapters). Paper books and PDFs without one show none.
-function chaptersFor(start, end, chs) {
-  if (!chs || !chs.length) return '';
-  const idx = (p) => { let k = -1; chs.forEach((c, i) => { if (c.page <= p) k = i; }); return k; };
-  const a = idx(start), b = idx(end);
-  if (b < 0) return '';
-  const name = (i) => (chs[i].title || `Chapter ${i + 1}`).trim();
-  return a === b || a < 0 ? name(b) : `${name(Math.max(0, a))} – ${name(b)}`;
-}
-const withCh = (s, ch) => ch ? `${s} · ${ch}` : s;
+import React from 'react';
+import { dayISO, fmtDate, isoDate, shiftDay, shortDate } from '../core/dates.js';
+import { plural } from '../core/format.js';
+import { Lib, PdfStore, currentBook, isFav, setFav, useChapters, useLib } from '../core/library.js';
+import { PAGES_PER_HOUR, PLAN_FIELDS, addReadingDays, behindOf, bookPagesToday, chaptersFor, finishDates, hasPlan, paperLogged, planOf, planSchedule, readIdx, readInRange, readSet, readingDaysFrom, readingDaysUntil, readingList, reanchor, restDaysOf, startPageOf, withCh } from '../core/plan.js';
+import { Platform, TODAY } from '../core/platform.js';
+import { bookSecsToday, readingPace } from '../core/stats.js';
+import { doneSet, markTodayDone, streakCount, todayIsDone } from '../core/streak.js';
+import { RestDaysPicker } from './onboarding/reminders.jsx';
+import { MaxDaysNote } from './pace.jsx';
+import { ScheduleSection } from './schedule.jsx';
+import { BookmarkList } from '../ui/bookmarks.jsx';
+import { BookCover } from '../ui/covers.jsx';
+import { NumField } from '../ui/fields.jsx';
+import { BottomSheet, ChoicePopup, SheetHeader } from '../ui/sheets.jsx';
+import { Button, Card, Icon, ProgressBar, READ_GREEN, Ring, SectionHead, Segmented, TextBtn, fireConfetti } from '../ui/theme.jsx';
 
-function PlanScreen({ ctx, update, go, restart, hostRef, onBack, openModal, closeModal, planBook, onRemoved }) {
+export function PlanScreen({ ctx, update, go, restart, hostRef, onBack, openModal, closeModal, planBook, onRemoved }) {
   const openChs = useChapters();
   useLib(); // the star follows the library entry
   const fav = isFav(ctx.bookId);
@@ -64,6 +71,7 @@ function PlanScreen({ ctx, update, go, restart, hostRef, onBack, openModal, clos
     </div>
   );
 }
+
 const floatBtn = { position: 'absolute', top: 'calc(var(--sat) + 10px)', width: 40, height: 40, borderRadius: 999, background: 'var(--glass)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', border: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink)', cursor: 'pointer', zIndex: 8 };
 
 // Bookmarks of this book, right under today's reading
@@ -221,6 +229,7 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs, openModal, closeModa
     </>
   );
 }
+
 // The book itself, at the top of its page: one card with the cover and details side by side (the
 // details fill the cover's height: status on top, title and author, then tags at the bottom), and the
 // reading stats under a hairline, split into three even columns.
@@ -260,7 +269,6 @@ function BookHeader({ ctx, badge, tone: toneKey, stats = [] }) {
     </div>
   );
 }
-
 
 // A book you're reading without a plan: how far you are and what you read today. No daily target;
 // the pages still count toward the streak and stats. A plan can be added any time.
@@ -319,45 +327,9 @@ function NoPlanBody({ ctx, go, update, chs, planBook }) {
   );
 }
 
-// A confirm pop-up with a clear choice: the options are radio cards (one is picked to start with),
-// then a single button carries out the picked option. Cancel leaves everything as it was.
-function ChoicePopup({ icon, title, sub, note, options, value, onChange, action, onAction, onCancel, busy, calm }) {
-  return (
-    <Popup>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
-        <div style={{ width: 52, height: 52, borderRadius: 999, background: calm ? 'var(--fill)' : 'var(--sage-soft)', color: calm ? 'var(--ink)' : 'var(--sage)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={24} /></div>
-        <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 21, color: 'var(--ink)', letterSpacing: -0.4, marginTop: 12, lineHeight: 1.2 }}>{title}</div>
-        {sub && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)', marginTop: 4, lineHeight: 1.4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{sub}</div>}
-      </div>
-      {options && options.length > 0 && (
-        <div role="radiogroup" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
-          {options.map(([k, l, d]) => {
-            const on = value === k;
-            return (
-              <button key={k} role="radio" aria-checked={on} onClick={() => onChange(k)} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '12px 14px', borderRadius: 16, cursor: 'pointer', textAlign: 'left',
-                background: on ? 'var(--surface)' : 'var(--fill)', border: on ? '1.5px solid var(--ink)' : '1.5px solid transparent', transition: 'border-color .15s, background .15s' }}>
-                <span style={{ width: 20, height: 20, borderRadius: 999, flexShrink: 0, marginTop: 1, boxSizing: 'border-box', border: on ? '6px solid var(--ink)' : '1.5px solid var(--ink-3)', background: 'var(--surface)', transition: 'border .15s' }} />
-                <span style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-ui)' }}>
-                  <span style={{ display: 'block', fontWeight: 600, fontSize: 14.5, color: 'var(--ink)' }}>{l}</span>
-                  <span style={{ display: 'block', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2, lineHeight: 1.4 }}>{d}</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-      {note && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', textAlign: 'center', marginTop: 12, lineHeight: 1.4 }}>{note}</div>}
-      <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
-        <Button variant="soft" style={{ flex: 1, padding: '0 12px' }} onClick={onCancel}>Cancel</Button>
-        <Button variant={calm ? 'primary' : 'accent'} style={{ flex: 1.3, padding: '0 12px', whiteSpace: 'nowrap' }} disabled={busy} onClick={onAction}>{action}</Button>
-      </div>
-    </Popup>
-  );
-}
-
 // Remove one book (entry) or several (entries). PDFs can stay in the Volapace folder (the book can
 // come back with its progress) or be deleted from the phone. Paper books have no file.
-function RemoveBookSheet({ entry, entries, close, onRemoved }) {
+export function RemoveBookSheet({ entry, entries, close, onRemoved }) {
   const list = entries || [entry];
   const many = list.length > 1;
   const pdfs = list.filter(e => !e.paper).length;
@@ -382,8 +354,6 @@ function RemoveBookSheet({ entry, entries, close, onRemoved }) {
   );
 }
 
-// Delete a book's plan. The book stays; its reading can be kept (read on without a plan) or cleared.
-const PLAN_FIELDS = ['days', 'ppd', 'doneDays', 'goalType', 'chPerDay', 'minutes', 'mode', 'restDays', 'catchUp', 'planStart', 'planDays', 'dayDates', 'paused', 'planStartDate', 'planAnchor', 'planBy', 'paperDay', 'time', 'remindOn'];
 function DeletePlanSheet({ ctx, update, close }) {
   const [what, setWhat] = React.useState('keep');
   const run = () => {
@@ -452,16 +422,6 @@ function RecalibrateSheet({ ctx, update, close }) {
   );
 }
 
-// The finish date the plan was heading for, and where it lands if the missed days just move along.
-function finishDates(ctx, b) {
-  const rest = restDaysOf(ctx), N = ctx.days || 1, done = ctx.doneDays || 0;
-  const startToday = !todayIsDone(ctx) && (!rest.includes(TODAY.getDay()) || rest.length >= 7);
-  const nth = (n) => n <= 0 ? TODAY : startToday ? (n === 1 ? TODAY : addReadingDays(TODAY, n - 1, rest)) : addReadingDays(TODAY, n, rest);
-  const left = N - done;
-  return { planned: nth(left - b.days), late: nth(left), daysLeft: left - b.days };
-}
-const shortDate = (d) => d.toDateString() === TODAY.toDateString() ? 'today' : `${MONTHS[d.getMonth()]} ${d.getDate()}`;
-
 // Shown on the book page when reading days went by without the plan moving on: how far behind,
 // what to read to catch up, and what that does to the finish date.
 function BehindCard({ b, fin, onRead, onAdjust }) {
@@ -490,6 +450,7 @@ function BehindCard({ b, fin, onRead, onAdjust }) {
     </div>
   );
 }
+
 const amberBtn = { height: 40, padding: '0 12px', borderRadius: 999, border: '1.5px solid var(--line)', background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13.5, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, whiteSpace: 'nowrap' };
 
 // Behind: spread the missed pages over the days left (same finish date), or move the finish date
@@ -522,9 +483,6 @@ function CatchUpSheet({ ctx, b, update, close }) {
       action="Update plan" onAction={run} onCancel={close} calm />
   );
 }
-
-// Pages logged by hand for a paper book's plan day (kept until the day is completed)
-const paperLogged = (s, day) => { const d = s.paperDay; return d && d.day === day && (d.ver || 0) === (s.planVer || 0) ? d.pages || 0 : 0; };
 
 function HeroDay({ ahead, hasPdf, chs, i, N, goal, range, date, isTime, minutes, chapterGoal, microRead, microPct, onAdd, onComplete, onSkip, onRead }) {
   const ch = chaptersFor(range[0], range[1], chs);
@@ -564,28 +522,6 @@ function HeroDay({ ahead, hasPdf, chs, i, N, goal, range, date, isTime, minutes,
       <Button full variant={onRead ? 'soft' : 'primary'} icon="check" onClick={onComplete} style={{ marginTop: onRead ? 8 : 0 }}>{ahead ? `Mark Day ${i + 1} complete too` : 'Mark today complete'}</Button>
       {!ahead && <TextBtn onClick={onSkip} style={{ width: '100%', marginTop: 10, color: 'var(--ink-3)' }}>I missed today</TextBtn>}
     </Card>
-  );
-}
-
-// Saved pages, each opening the reader at that page
-function BookmarkList({ pages, chs, highlights = [], onOpen, title }) {
-  return (
-    <div style={{ borderRadius: 16, border: '1px solid var(--line)', background: 'var(--surface)', overflow: 'hidden' }}>
-      {[...pages].sort((a, b) => a - b).map((p, k, arr) => {
-        const ch = chaptersFor(p, p, chs);
-        const notes = highlights.filter(h => h.page === p).length;
-        return (
-          <button key={p} onClick={() => onOpen(p)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', background: 'none', border: 'none', borderBottom: k < arr.length - 1 ? '1px solid var(--line)' : 'none', cursor: 'pointer', textAlign: 'left' }}>
-            <div style={{ width: 34, height: 34, borderRadius: 999, background: 'var(--sage-soft)', color: 'var(--sage)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon name="bookmarkOn" size={18} /></div>
-            <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-ui)' }}>
-              <div style={{ fontWeight: 600, fontSize: 14.5, color: 'var(--ink)' }}>{title ? `${title} · ` : ''}Page {p}</div>
-              {(ch || notes > 0) && <div style={{ fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[ch, notes ? `${notes} note${notes === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}</div>}
-            </div>
-            <Icon name="chevronRight" size={18} style={{ color: 'var(--ink-3)' }} />
-          </button>
-        );
-      })}
-    </div>
   );
 }
 
@@ -669,29 +605,3 @@ function ResetSheet({ ctx, update, close, onNewPlan }) {
     </BottomSheet>
   );
 }
-
-function TabBar({ active, onNav }) {
-  const tabs = [['home', 'Today', 'today'], ['chart', 'Progress', 'progress'], ['note', 'Notes', 'notes'], ['library', 'Library', 'library'], ['user', 'Profile', 'you']];
-  return (
-    <div style={{ padding: '10px 6px calc(var(--sab) + 12px)', background: 'var(--tabbar)', backdropFilter: 'blur(20px) saturate(160%)', WebkitBackdropFilter: 'blur(20px) saturate(160%)', borderTop: '1px solid var(--line)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-around' }}>
-        {tabs.map(([icon, label, key]) => {
-          const on = active === key;
-          return (
-            <button key={label} onClick={() => onNav && onNav(key)} style={{
-              background: 'none', border: 'none', cursor: 'pointer', padding: '2px 4px', minWidth: 58, flex: 1,
-              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
-              color: on ? 'var(--ink)' : 'var(--ink-3)', transition: 'color .15s',
-            }}>
-              <Icon name={icon} size={24} weight={on ? 'bold' : 'regular'} />
-              <span style={{ fontFamily: 'var(--font-ui)', fontWeight: on ? 600 : 500, fontSize: 11 }}>{label}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-Object.assign(window, { paperLogged, RemoveBookSheet, DeletePlanSheet, ChoicePopup, startPageOf, RecalibrateSheet, PlanScreen, TabBar,
- EditPlanSheet, ResetSheet, BookmarkList, chaptersFor });

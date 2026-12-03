@@ -1,16 +1,20 @@
-// stats.jsx — real reading history and every number on Progress / Streak / Profile.
+// Real reading history and every number on Progress / Streak / Profile.
 // Nothing here is seeded: a new install shows zeros until the reader reads.
 //
 // ctx.log      { 'YYYY-MM-DD': { s: seconds read, p: pages read, n: sessions, b: { [title]: seconds } } }
 // ctx.finished [{ id, title, pages, date: 'YYYY-MM-DD' }]   books finished
 // ctx.doneDates                                             days the daily goal was met (streak)
 
-const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+import { MONTH_ABBR, dayISO, shiftDay } from './dates.js';
+import { hrs } from './format.js';
+import { hasPlan, planOf, readingList } from './plan.js';
+import { TODAY } from './platform.js';
+import { doneSet, longestStreak, streakCount, streakPatch } from './streak.js';
 
-function logDay(ctx, iso) { return (ctx.log && ctx.log[iso]) || null; }
+export function logDay(ctx, iso) { return (ctx.log && ctx.log[iso]) || null; }
 
 // Fold bookkeeping fields from an update into the history. Returns the next ctx.
-function applyHistory(prev, data) {
+export function applyHistory(prev, data) {
   const next = { ...prev, ...data };
   const today = dayISO(TODAY);
   const log = { ...(prev.log || {}) };
@@ -70,30 +74,10 @@ function sumDays(ctx, from, to) { // inclusive Date range
   const top = Object.entries(b).sort((x, y) => y[1] - x[1])[0];
   return { s, p, n, top: top ? top[0] : null };
 }
+
 const finishedBetween = (ctx, from, to) => (ctx.finished || []).filter(f => f.date >= dayISO(from) && f.date <= dayISO(to)).length;
-const hrs = (s) => { const h = s / 3600; return h >= 10 ? Math.round(h) : Math.round(h * 10) / 10; };
-// Reading time, minutes first: under an hour it's minutes ("25 min"), then hours and minutes
-// ("1 h 20 min"), and whole hours once it's 10 hours or more.
-function timeParts(s) {
-  const m = Math.round((s || 0) / 60);
-  if (m < 60) return { n: String(m), unit: m === 1 ? 'minute' : 'minutes', short: 'min' };
-  const h = Math.floor(m / 60), r = m % 60;
-  if (h >= 10 || r === 0) return { n: String(Math.round(m / 60)), unit: 'hours', short: 'h' };
-  return { n: `${h}h ${r}m`, unit: 'reading', short: '' };
-}
-const fmtTime = (s) => { const m = Math.round((s || 0) / 60); if (m < 60) return `${m} min`; const h = Math.floor(m / 60), r = m % 60; return h >= 10 || !r ? `${Math.round(m / 60)} h` : `${h} h ${r} min`; };
 
-function longestStreak(set) {
-  const days = [...set].sort(); let best = 0, run = 0, prev = null;
-  for (const iso of days) {
-    const d = new Date(iso + 'T00:00:00');
-    run = prev && Math.round((d - prev) / 864e5) === 1 ? run + 1 : 1;
-    best = Math.max(best, run); prev = d;
-  }
-  return best;
-}
-
-function lifetimeStats(ctx) {
+export function lifetimeStats(ctx) {
   let s = 0, p = 0;
   Object.values(ctx.log || {}).forEach(x => { s += x.s || 0; p += x.p || 0; });
   const set = doneSet(ctx);
@@ -112,8 +96,9 @@ function lifetimeStats(ctx) {
 
 // Week / month / year figures for the Progress screen
 // Calendar periods: the week runs Monday to Sunday; the month is split into Week 1 (days 1–7), Week 2…
-const weekStart = (d = TODAY) => shiftDay(d, -((d.getDay() + 6) % 7));
-function rangeStats(ctx, range) {
+export const weekStart = (d = TODAY) => shiftDay(d, -((d.getDay() + 6) % 7));
+
+export function rangeStats(ctx, range) {
   if (range === 'week') {
     const mon = weekStart();
     const bars = Array.from({ length: 7 }, (_, k) => { const d = shiftDay(mon, k); if (d > TODAY) return { m: 'MTWTFSS'[k], v: 0, top: null, future: true }; const x = sumDays(ctx, d, d); return { m: 'MTWTFSS'[k], v: x.s, top: x.top }; });
@@ -141,7 +126,7 @@ function rangeStats(ctx, range) {
 }
 
 // % of days in each month this year on which the goal was met (null for future months)
-function monthsMet(ctx) {
+export function monthsMet(ctx) {
   // months before you started are empty too (null), not 0%; the first month counts from your first day
   const set = doneSet(ctx), y = TODAY.getFullYear();
   const f = firstActiveDay(ctx), start = f ? new Date(f + 'T00:00:00') : null;
@@ -155,7 +140,7 @@ function monthsMet(ctx) {
 }
 
 // Minutes today vs the daily average over the last 28 reading days
-function todayMinutes(ctx) {
+export function todayMinutes(ctx) {
   const t = logDay(ctx, dayISO(TODAY));
   const mins = Math.round(((t && t.s) || 0) / 60);
   let tot = 0, n = 0;
@@ -168,7 +153,7 @@ function todayMinutes(ctx) {
 // Endurance = average length of a reading session: the summed length of counted sessions (30 s or
 // more) divided by how many there were. Time from shorter or unfinished sessions isn't mixed in.
 // Days logged before session lengths were stored fall back to that day's reading time.
-function readingPace(ctx) {
+export function readingPace(ctx) {
   // Velocity only counts books that had reader time that day: their pages over their minutes. Paper
   // books (pages logged, no timer) are left out, so pages that weren't timed never inflate it.
   // No figure until there are 10 timed minutes.
@@ -180,13 +165,12 @@ function readingPace(ctx) {
   });
   return { pph: s >= 600 && p > 0 ? Math.round(p / (s / 3600)) : null, session: n ? Math.max(1, Math.round(ss / n / 60)) : null };
 }
+
 // The first day anything was recorded (reading time, pages or a finished day), or null
-function firstActiveDay(ctx) {
+export function firstActiveDay(ctx) {
   const days = [...Object.keys(ctx.log || {}), ...(ctx.doneDates || [])].sort();
   return days.length ? days[0] : null;
 }
 
 // Seconds spent in one book's reader today (for time-based daily goals)
-const bookSecsToday = (ctx, id) => { const x = logDay(ctx, dayISO(TODAY)); return (x && x.k && x.k[id]) || 0; };
-
-Object.assign(window, { firstActiveDay, fmtTime, timeParts, bookSecsToday, logDay, weekStart, applyHistory, lifetimeStats, rangeStats, monthsMet, todayMinutes, readingPace, longestStreak, MONTH_ABBR });
+export const bookSecsToday = (ctx, id) => { const x = logDay(ctx, dayISO(TODAY)); return (x && x.k && x.k[id]) || 0; };

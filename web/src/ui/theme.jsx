@@ -1,5 +1,6 @@
-// theme.jsx — Volapace shared design tokens, icons, and UI atoms
-// Exports to window. Load after React/Babel, before screens.
+// Design tokens, icons and the shared UI atoms (Button, Segmented, SectionHead, …).
+
+import React from 'react';
 
 const FONT_UI = 'var(--font-ui)';
 
@@ -76,9 +77,12 @@ const ICON_PATHS = {
   info: <><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="1.1" fill="currentColor" stroke="none"/></>,
   lock: <><rect x="5.5" y="10.5" width="13" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></>,
 };
+
 const ICON_SCALE = [10, 12, 14, 16, 18, 20, 24, 28, 32]; // 10 only inside tiny badges
-const snapIcon = (n) => ICON_SCALE.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
-function Icon({ name, size = 24, weight = 'regular', style = {} }) {
+
+export const snapIcon = (n) => ICON_SCALE.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
+
+export function Icon({ name, size = 24, weight = 'regular', style = {} }) {
   const px = (size >= 12 ? Math.max(1.3, size * 0.073) : size * 0.11) * (weight === 'bold' ? 1.35 : 1); // line weight in screen pixels
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={+(px * 24 / size).toFixed(3)} strokeLinecap="round" strokeLinejoin="round" style={{ display: 'block', flexShrink: 0, ...style }}>
@@ -91,7 +95,7 @@ function Icon({ name, size = 24, weight = 'regular', style = {} }) {
 // Primary / secondary buttons
 // ─────────────────────────────────────────────────────────────
 // size 'sm' is for actions inside cards and bars (36 high); the default is the page-level button (52)
-function Button({ children, onClick, variant = 'primary', size, icon, full, style = {}, disabled }) {
+export function Button({ children, onClick, variant = 'primary', size, icon, full, style = {}, disabled }) {
   const sm = size === 'sm';
   const [press, setPress] = React.useState(false);
   const base = {
@@ -126,7 +130,7 @@ function Button({ children, onClick, variant = 'primary', size, icon, full, styl
 // ─────────────────────────────────────────────────────────────
 // Card
 // ─────────────────────────────────────────────────────────────
-function Card({ children, style = {}, pad = 16, ...rest }) {
+export function Card({ children, style = {}, pad = 16, ...rest }) {
   return (
     <div style={{
       background: 'var(--surface)',
@@ -140,7 +144,7 @@ function Card({ children, style = {}, pad = 16, ...rest }) {
 // ─────────────────────────────────────────────────────────────
 // Toggle switch (iOS style, sage when on)
 // ─────────────────────────────────────────────────────────────
-function Toggle({ on, onChange, label }) {
+export function Toggle({ on, onChange, label }) {
   return (
     <button role="switch" aria-checked={!!on} aria-label={label} onClick={() => onChange(!on)} style={{
       width: 50, height: 30, borderRadius: 999, border: 'none', cursor: 'pointer', padding: 0,
@@ -161,7 +165,7 @@ function Toggle({ on, onChange, label }) {
 // ─────────────────────────────────────────────────────────────
 // Progress bar
 // ─────────────────────────────────────────────────────────────
-function ProgressBar({ value, height = 6, track = 'var(--track-off)', fill = 'var(--sage)' }) {
+export function ProgressBar({ value, height = 6, track = 'var(--track-off)', fill = 'var(--sage)' }) {
   return (
     <div style={{ height, borderRadius: 999, background: track, overflow: 'hidden', width: '100%' }}>
       <div style={{
@@ -175,7 +179,7 @@ function ProgressBar({ value, height = 6, track = 'var(--track-off)', fill = 'va
 // ─────────────────────────────────────────────────────────────
 // Progress ring (Apple Watch style)
 // ─────────────────────────────────────────────────────────────
-function Ring({ value, size = 92, stroke = 10, color = 'var(--sage)', children }) {
+export function Ring({ value, size = 92, stroke = 10, color = 'var(--sage)', children }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   return (
@@ -196,7 +200,7 @@ function Ring({ value, size = 92, stroke = 10, color = 'var(--sage)', children }
 // ─────────────────────────────────────────────────────────────
 // Eyebrow label
 // ─────────────────────────────────────────────────────────────
-function Eyebrow({ children, style = {} }) {
+export function Eyebrow({ children, style = {} }) {
   return <div style={{
     fontFamily: FONT_UI, fontWeight: 500, fontSize: 13.5, letterSpacing: 0,
     color: 'var(--ink-2)', ...style,
@@ -204,7 +208,7 @@ function Eyebrow({ children, style = {} }) {
 }
 
 // Section header: title + optional action ("See all")
-function SectionHead({ title, action, onAction, style = {} }) {
+export function SectionHead({ title, action, onAction, style = {} }) {
   return (
     <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12, ...style }}>
       <span style={{ fontFamily: FONT_UI, fontWeight: 600, fontSize: 17, color: 'var(--ink)', letterSpacing: -0.2 }}>{title}</span>
@@ -218,10 +222,10 @@ function SectionHead({ title, action, onAction, style = {} }) {
 // Spacing: one 4-point scale (2 · 4 · 8 · 12 · 16 · 20 · 24 · 32; 6 / 10 / 14 only for tight inner
 // pairs such as icon-to-label). Layout rhythm: 20 page edge · 16 inside cards (20 for a hero card) ·
 // 12 between stacked cards (10 between tiles in a grid) · 20 between sections, 12 under a section heading.
-const SP = { edge: 20, card: 16, hero: 20, stack: 12, tile: 10, section: 20, head: 12 };
+export const SP = { edge: 20, card: 16, hero: 20, stack: 12, tile: 10, section: 20, head: 12 };
 
 // Pill chip (black when on, light fill when off)
-function Chip({ on, children, onClick, style = {} }) {
+export function Chip({ on, children, onClick, style = {} }) {
   return (
     <button onClick={onClick} style={{
       flexShrink: 0, height: 36, padding: '0 16px', borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap',
@@ -233,7 +237,7 @@ function Chip({ on, children, onClick, style = {} }) {
 }
 
 // Round icon button (light fill)
-function IconBtn({ name, onClick, size = 44, dark, label, style = {} }) {
+export function IconBtn({ name, onClick, size = 44, dark, label, style = {} }) {
   return (
     <button onClick={onClick} aria-label={label || name} title={label} style={{
       width: size, height: size, borderRadius: 999, border: dark ? 'none' : '1px solid var(--line)', cursor: 'pointer', flexShrink: 0,
@@ -244,11 +248,11 @@ function IconBtn({ name, onClick, size = 44, dark, label, style = {} }) {
 }
 
 // The back button on every pushed screen
-const BackBtn = ({ onClick, style }) => <IconBtn name="arrowLeft" label="Back" size={40} onClick={onClick} style={style} />;
+export const BackBtn = ({ onClick, style }) => <IconBtn name="arrowLeft" label="Back" size={40} onClick={onClick} style={style} />;
 
 // Segmented switch: one look everywhere (fill track with a hairline, ink pill for the choice).
 // options: [[key, label, icon?], ...]; label may be omitted for icon-only options.
-function Segmented({ options, value, onChange, size, style = {} }) {
+export function Segmented({ options, value, onChange, size, style = {} }) {
   const h = size === 'sm' ? 32 : 36;
   return (
     <div role="tablist" style={{ display: 'flex', padding: 3, borderRadius: 999, background: 'var(--fill)', border: '1px solid var(--line)', ...style }}>
@@ -268,12 +272,12 @@ function Segmented({ options, value, onChange, size, style = {} }) {
 }
 
 // Quiet text action under a form or at the top right (Skip, Just read, Change pace)
-function TextBtn({ children, onClick, style = {} }) {
+export function TextBtn({ children, onClick, style = {} }) {
   return <button onClick={onClick} style={{ border: 'none', background: 'none', padding: 8, cursor: 'pointer', fontFamily: FONT_UI, fontWeight: 600, fontSize: 14, color: 'var(--ink-2)', ...style }}>{children}</button>;
 }
 
 // Search field (tappable)
-function SearchBar({ placeholder = 'Search books or authors', onClick, style = {} }) {
+export function SearchBar({ placeholder = 'Search books or authors', onClick, style = {} }) {
   return (
     <button onClick={onClick} style={{
       width: '100%', height: 48, borderRadius: 999, border: '1px solid var(--line)', background: 'var(--fill)', cursor: 'pointer',
@@ -286,7 +290,7 @@ function SearchBar({ placeholder = 'Search books or authors', onClick, style = {
 }
 
 // Horizontal scroller — clipped to the page's content edges (never bleeds to the phone edge)
-function HScroll({ children, gap = 12, style = {} }) {
+export function HScroll({ children, gap = 12, style = {} }) {
   return (
     <div style={{ display: 'flex', gap, overflowX: 'auto', scrollbarWidth: 'none', scrollSnapType: 'x proximity', padding: '2px 0 4px', borderRadius: 2, ...style }}>
       {children}
@@ -297,7 +301,7 @@ function HScroll({ children, gap = 12, style = {} }) {
 // ─────────────────────────────────────────────────────────────
 // Confetti burst
 // ─────────────────────────────────────────────────────────────
-function fireConfetti(host) {
+export function fireConfetti(host) {
   const colors = ['#D90429', '#141414', '#9A031E', '#C9C9C9', '#FFFFFF', '#6B6B6B'];
   const N = 80;
   for (let i = 0; i < N; i++) {
@@ -319,9 +323,4 @@ function fireConfetti(host) {
   }
 }
 
-// "1 page", "3 pages": a count with its word in the right form
-const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
-
-Object.assign(window, { plural, ICON_PATHS, ICON_SCALE, snapIcon,
-  Icon, Button, Card, Toggle, ProgressBar, Ring, Eyebrow, SectionHead, Chip, IconBtn, BackBtn, Segmented, TextBtn, SearchBar, HScroll, fireConfetti, FONT_UI,
-});
+export const READ_GREEN = 'var(--ok)'; // the app's one 'done' colour (light/dark aware)

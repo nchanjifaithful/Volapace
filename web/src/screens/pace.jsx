@@ -1,46 +1,27 @@
-// screens2.jsx — Pace Configurator + The Plan
+// Pace: how the reader wants to read the book (by a deadline, minutes a day or pages a day).
 
-const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const WDAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-// TODAY comes from platform.jsx (the real local date).
+import React from 'react';
+import { dayISO, fmtDate, isoDate } from '../core/dates.js';
+import { plural } from '../core/format.js';
+import { Lib, PdfStore, chapterCounts, useChapters, useLib } from '../core/library.js';
+import { PAGES_PER_HOUR, REST_LABEL, addReadingDays, compactRanges, readingDaysUntil, restDaysOf } from '../core/plan.js';
+import { TODAY } from '../core/platform.js';
+import { READER_TYPES } from '../core/settings.js';
+import { readingPace } from '../core/stats.js';
+import { NumField } from '../ui/fields.jsx';
+import { PagePicker } from '../ui/pdf-page.jsx';
+import { BottomSheet } from '../ui/sheets.jsx';
+import { BackBtn, Button, Eyebrow, Icon, Segmented, TextBtn } from '../ui/theme.jsx';
 
-// Rest days: weekdays kept free as a catch-up buffer (0 = Sun … 6 = Sat).
-// Older plans stored a boolean (true = Sundays free). New plans start with no rest days.
-const restOf = (r) => Array.isArray(r) ? r : r === true ? [0] : [];
-const restDaysOf = (ctx) => restOf(ctx.restDays !== undefined ? ctx.restDays : ctx.catchUp);
-const REST_LABEL = (r) => { const s = restOf(r); return s.length === 0 ? 'No rest days' : s.length === 2 ? 'Weekends free' : s[0] === 6 ? 'Saturdays free' : 'Sundays free'; };
-
-function addReadingDays(start, n, rest) {
-  const off = new Set(restOf(rest));
-  if (off.size >= 7) off.clear();
-  const d = new Date(start); let added = 0;
-  while (added < n) {
-    d.setDate(d.getDate() + 1);
-    if (off.has(d.getDay())) continue;
-    added++;
-  }
-  return d;
-}
-const fmtDate = (d) => `${WDAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
-
-// ── Screen 3: Pace Configurator ─────────────────────────────
+// ── Pace ──
 const MODES = {
   sprinter: { label: 'Sprinter', basis: 'deadline', days: 7, desc: 'Finish in a week', icon: 'flame' },
   casual:   { label: 'Casual',   basis: 'time', minutes: 5, desc: 'Five minutes a day', icon: 'clock' },
   scholar:  { label: 'Scholar',  basis: 'effort', ppd: 10, desc: 'Steady pages every day', icon: 'sparkle' },
 };
 
-function readingDaysUntil(target, rest) {
-  const off = new Set(restOf(rest));
-  let n = 0; const d = new Date(TODAY);
-  while (d < target && n < 400) { d.setDate(d.getDate() + 1); if (off.has(d.getDay())) continue; n++; }
-  return Math.max(1, n);
-}
-const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const fmt12 = (hm) => { const [h, m] = hm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
-
 // Why a plan can't have more days than pages: the slowest pace is one page a day.
-function MaxDaysNote({ pages, at, left }) {
+export function MaxDaysNote({ pages, at, left }) {
   const cap = Math.min(365, pages);
   return (
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 12, padding: '10px 12px', borderRadius: 14, background: at ? 'var(--amber-soft)' : 'var(--fill)', transition: 'background .2s' }}>
@@ -54,24 +35,7 @@ function MaxDaysNote({ pages, at, left }) {
   );
 }
 
-function NumField({ value, onChange, min, max, suffix }) {
-  const [txt, setTxt] = React.useState(String(value));
-  React.useEffect(() => setTxt(String(value)), [value]);
-  const commit = (v) => { const n = Math.max(min, Math.min(max, parseInt(v) || min)); onChange(n); setTxt(String(n)); };
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-      <Stepper label={'\u2212'} onClick={() => commit(value - 1)} />
-      <div style={{ flex: 1, display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 6, height: 56, borderRadius: 14, border: '1.5px solid var(--ink)', background: 'var(--surface)', padding: '0 12px' }}>
-        <input inputMode="numeric" value={txt} onChange={e => { const v = e.target.value.replace(/\D/g, ''); setTxt(v); if (v) onChange(Math.max(min, Math.min(max, +v))); }} onBlur={e => commit(e.target.value)}
-          style={{ width: 70, textAlign: 'right', border: 'none', outline: 'none', background: 'transparent', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 30, color: 'var(--ink)', letterSpacing: -1, height: 54, fontVariantNumeric: 'tabular-nums' }} />
-        <span style={{ fontFamily: 'var(--font-ui)', fontSize: 15, color: 'var(--ink-2)' }}>{suffix}</span>
-      </div>
-      <Stepper label="+" onClick={() => commit(value + 1)} />
-    </div>
-  );
-}
-
-function PaceScreen({ go, back, ctx, update, openModal, closeModal, account = {} }) {
+export function PaceScreen({ go, back, ctx, update, openModal, closeModal, account = {} }) {
   const total = ctx.pages || 1;
   const allChs = useChapters();
   React.useEffect(() => { if (ctx.hasPdf && ctx.bookId && PdfStore.id !== ctx.bookId) PdfStore.openId(ctx.bookId).catch(() => {}); }, [ctx.bookId]);
@@ -313,6 +277,3 @@ function OptionRow({ icon, title, sub, control, last }) {
     </div>
   );
 }
-
-
-Object.assign(window, { NumField, PaceScreen, addReadingDays, fmtDate, restOf, restDaysOf, REST_LABEL, readingDaysUntil, isoDate, fmt12 });

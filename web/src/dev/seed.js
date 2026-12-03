@@ -1,7 +1,13 @@
-// dev-seed.jsx: test books for the browser preview (dev builds only; build.mjs leaves it out of the APK).
+// Test books for the browser preview (dev builds only; the production build leaves this out).
 // Open http://localhost:5178/?seed, or run __vpSeed() in the console. It adds PDFs with real text to the
 // browser's book store and sets each one up for a case worth testing; other books are left alone.
-(function () {
+
+import { dayISO, shiftDay } from '../core/dates.js';
+import { clearBook } from '../core/library.js';
+import { planSchedule } from '../core/plan.js';
+import { TODAY } from '../core/platform.js';
+
+export function installSeed() {
   if (window.VPNative) return;
   const iso = (n) => dayISO(shiftDay(TODAY, n));
 
@@ -98,4 +104,4 @@
   const hold = () => { Storage.prototype.setItem = function (k, v) { if (this === localStorage && /^vp_/.test(k)) return; return realSet.call(this, k, v); }; };
   window.__vpSeed = () => { hold(); return seed(); };
   if (/[?&]seed\b/.test(location.search)) { hold(); seed(); }
-})();
+}
