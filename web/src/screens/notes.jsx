@@ -63,7 +63,7 @@ export function NotesScreen({ ctx = {}, update, openBook, openModal, closeModal 
         <div style={{ textAlign: 'center', padding: '40px 12px 20px' }}>
           <div style={{ width: 64, height: 64, borderRadius: 999, background: 'var(--fill)', color: 'var(--ink-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}><Icon name={tab === 'notes' ? 'note' : 'bookmark'} size={28} /></div>
           <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 17, color: 'var(--ink)' }}>{needle ? `Nothing matches “${q.trim()}”` : tab === 'notes' ? 'No notes yet' : 'No bookmarks yet'}</div>
-          {!needle && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', marginTop: 6, lineHeight: 1.45 }}>{tab === 'notes' ? 'Select text in the reader to highlight it, or add a note from Contents.' : 'Tap the bookmark button in the reader to save a page.'}</div>}
+          {!needle && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', marginTop: 6, lineHeight: 1.45 }}>{tab === 'notes' ? 'Select text in the reader to highlight it or add a note.' : 'Tap the bookmark button in the reader to save a page.'}</div>}
         </div>
       ) : tab === 'notes' && group === 'colour' ? byColour.map(({ k, label, items }) => (
         <div key={k} style={{ marginBottom: 20 }}>

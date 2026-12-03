@@ -122,9 +122,9 @@ export function ProgressScreen({ ctx = {}, go, update, openModal, closeModal }) 
     : (() => {
         const word = range === 'week' ? 'this week' : 'this month', last = R.prevLabel;
         const d = sum.pages - R.prev;
-        const sub = sum.pages === 0 && R.prev === 0 ? 'Pages you read or log will show up here.'
-          : R.prev === 0 ? 'Your first stretch of history. Keep it going.'
-          : d > 0 ? `${d} more than ${last}. Keep it going.` : d === 0 ? `Same as ${last}.` : `${-d} fewer than ${last}.`;
+        const sub = sum.pages === 0 && R.prev === 0 ? 'Pages you read or record show up here.'
+          : R.prev === 0 ? `Your first ${range} on record.`
+          : d > 0 ? `${d} more than ${last}.` : d === 0 ? `Same as ${last}.` : `${-d} fewer than ${last}.`;
         return { title: `${sum.pages.toLocaleString()} ${sum.pages === 1 ? 'page' : 'pages'} ${word}`, sub, pct: R.prev ? Math.min(100, (sum.pages / (R.prev * 1.2)) * 100) : sum.pages ? 100 : 0 };
       })();
 
@@ -208,7 +208,7 @@ export function ProgressScreen({ ctx = {}, go, update, openModal, closeModal }) 
           )}
           <div key={range + selIdx} style={{ marginTop: 12, fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', animation: 'fadeUp .25s' }}>
             {anyBar ? <>{barName(selIdx)} &middot; {fmtTime(selBar.v)}{selBar.top && <> &middot; Mostly <i style={{ color: 'var(--ink)', fontWeight: 600 }}>{selBar.top}</i></>}</>
-              : <>No reading time yet. Open a book in the reader and it&rsquo;s counted here.</>}
+              : <>No reading time yet. Time spent in the reader shows up here.</>}
           </div>
         </PCard>
 
@@ -246,13 +246,13 @@ export function ProgressScreen({ ctx = {}, go, update, openModal, closeModal }) 
         <SectionHead title="Reading habits" style={{ marginTop: SP.section }} />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <div style={bento}>
-            <StatHead icon="bolt" label="Velocity" />
+            <StatHead icon="bolt" label="Reading speed" />
             {/* no figure until it's real: a dash, no unit */}
             <div style={{ ...bigNum, color: pace.pph != null ? 'var(--ink)' : 'var(--ink-3)' }}>{pace.pph != null ? <>{pace.pph}<span style={unitStyle}> pg/hr</span></> : '–'}</div>
             <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)', marginTop: 8 }}>{pace.pph != null ? 'Pages per hour in the reader' : 'Shows after 10 minutes in the reader'}</div>
           </div>
           <div style={bento}>
-            <StatHead icon="clock" label="Endurance" />
+            <StatHead icon="clock" label="Session length" />
             <div style={{ ...bigNum, color: pace.session != null ? 'var(--ink)' : 'var(--ink-3)' }}>{pace.session != null ? <>{pace.session}<span style={unitStyle}> min</span></> : '–'}</div>
             <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)', marginTop: 8 }}>{pace.session != null ? 'Average session length' : 'Shows after your first session'}</div>
           </div>

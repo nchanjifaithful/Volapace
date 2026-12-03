@@ -175,7 +175,7 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs, openModal, closeModa
         {ctx.paused && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 16, background: 'var(--fill)', border: '1px solid var(--line)' }}>
             <Icon name="pause" size={18} style={{ color: 'var(--ink-2)' }} />
-            <span style={{ flex: 1, fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink)' }}>This plan is paused. It&rsquo;s off Today until you resume.</span>
+            <span style={{ flex: 1, fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink)' }}>This plan is paused and won&rsquo;t show on Today until you resume it.</span>
             <button onClick={() => update({ paused: false, ...reanchor(ctx) })} style={{ height: 32, padding: '0 14px', borderRadius: 999, border: 'none', background: 'var(--ink)', color: 'var(--cream)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>Resume</button>
           </div>
         )}
@@ -209,7 +209,7 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs, openModal, closeModa
             <div style={{ width: 32, height: 32, borderRadius: 999, background: READ_GREEN, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon name="check" size={16} weight="bold" /></div>
             <div style={{ flex: 1, fontFamily: 'var(--font-ui)' }}>
               <div style={{ fontWeight: 600, fontSize: 14.5, color: 'var(--ink)' }}>Today&rsquo;s reading is done</div>
-              <div style={{ fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>Read ahead below if you like.</div>
+              <div style={{ fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>You can read ahead if you like.</div>
             </div>
           </div>
         )}
@@ -392,7 +392,7 @@ function RecalibrateSheet({ ctx, update, close }) {
   const save = () => { update({ planStart: ri, doneDays: 0, days, ppd, goalType: plan.goalType === 'time' ? 'time' : 'pages', restDays: rest, dayDates: {}, planDays: null, mode: 'Custom', planVer: (ctx.planVer || 0) + 1, planAnchor: { date: dayISO(TODAY), done: 0 }, planBy: isoDate(finish) }); close(); };
   return (
     <BottomSheet>
-      <SheetHeader icon="calendar" title="Change finish date" sub="Re-plan the rest of the book from where you are" />
+      <SheetHeader icon="calendar" title="Change finish date" sub="Spread the rest of the book over a new plan" />
       <div style={{ display: 'flex', gap: 8, padding: 14, borderRadius: 16, background: 'var(--fill)', marginBottom: 16 }}>
         {[[fmtDate(curFinish).replace(/^\w+, /, ''), 'Finishing now'], [left, 'Pages left'], [`${plan.doneDays}/${plan.days}`, 'Days done']].map(([n, l]) => (
           <div key={l} style={{ flex: 1 }}><div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 18, color: 'var(--ink)', letterSpacing: -0.3 }}>{n}</div><div style={{ fontFamily: 'var(--font-ui)', fontSize: 11.5, color: 'var(--ink-2)', marginTop: 2 }}>{l}</div></div>

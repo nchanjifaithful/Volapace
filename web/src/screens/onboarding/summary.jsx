@@ -89,13 +89,13 @@ export function SummaryScreen({ ctx, update, go, back }) {
 
       <div style={{ flex: 1, minHeight: 20 }} />
       <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)', textAlign: 'center', marginBottom: 10 }}>You can change any of this later.</div>
-      <Button full variant="accent" icon="check" onClick={start}>Start my reading journey</Button>
+      <Button full variant="accent" icon="check" onClick={start}>Start my plan</Button>
       <TextBtn onClick={() => go('pace')} style={{ width: '100%', marginTop: 6 }}>Change pace</TextBtn>
     </div>
   );
 }
 
-// ── Plan ready: the plan comes together, then the journey begins ──
+// ── Plan ready: the plan comes together, then the first day starts ──
 // Short plans show the whole calendar with each day's amount; long ones show the first week and four
 // milestones along the way. The cards rise in one after another, then confetti.
 export function WelcomeScreen({ ctx, go, hostRef }) {
@@ -177,7 +177,7 @@ export function WelcomeScreen({ ctx, go, hostRef }) {
             ))}
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', margin: '16px 0 6px', fontFamily: 'var(--font-ui)' }}>
-            <span style={{ fontWeight: 600, fontSize: 13.5, color: 'var(--ink)' }}>The road ahead</span>
+            <span style={{ fontWeight: 600, fontSize: 13.5, color: 'var(--ink)' }}>Milestones</span>
             <span style={{ fontSize: 12, color: 'var(--ink-2)' }}>Every {plural(Math.max(1, Math.round(plan.days / 4)), 'day')}</span>
           </div>
           <PlanMilestones sched={sched} dates={dates} />

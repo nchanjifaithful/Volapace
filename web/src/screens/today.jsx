@@ -32,7 +32,7 @@ export function TodayScreen({ go, ctx = {}, account, openBook }) {
         <div style={{ borderRadius: 'var(--card-radius)', background: 'var(--sage)', color: '#fff', padding: 20, marginBottom: 12 }}>
           <div style={{ width: 48, height: 48, borderRadius: 999, background: 'rgba(255,255,255,0.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}><Icon name={finished ? 'check' : 'book'} size={24} /></div>
           <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 21, letterSpacing: -0.3, lineHeight: 1.15 }}>{finished ? 'Book finished. What’s next?' : lib.length ? 'Pick a book to plan' : 'Start your first reading plan'}</div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, opacity: 0.85, marginTop: 6, lineHeight: 1.4 }}>Add a book you want to read. Volapace gives you a short, doable read each day.</div>
+          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, opacity: 0.85, marginTop: 6, lineHeight: 1.4 }}>Add a book and Volapace sets you a short read for each day.</div>
           <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
             <button onClick={() => go('upload')} style={featBtn(true)}>Add a book</button>
             {lib.length > 0 && <button onClick={() => go('library')} style={featBtn(false)}>Open library</button>}

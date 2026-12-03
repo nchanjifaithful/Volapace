@@ -25,9 +25,9 @@ export function AppSplash({ onDone }) {
 // ── Intro: what Volapace is, before "What are you reading next?" ──
 // Same visual language as the rest of the app: white page, ink type, bordered cards, red as the accent.
 const INTRO = [
-  { k: 'plan', eyebrow: 'Welcome to Volapace', title: 'Read a little, every day', body: 'Books change lives, one page at a time. Volapace helps you keep reading, day after day.' },
+  { k: 'plan', eyebrow: 'Welcome to Volapace', title: 'Read a little, every day', body: 'Volapace turns the books you want to read into a few pages a day.' },
   { k: 'pace', eyebrow: 'Your plan', title: 'Know what to read today', body: 'Add a book and pick a pace. Each day you get a short read you can finish.' },
-  { k: 'streak', eyebrow: 'Your growth', title: 'Watch the habit grow', body: 'Every day you read adds to your streak. Every book you finish moves you forward.' },
+  { k: 'streak', eyebrow: 'Your growth', title: 'Watch the habit grow', body: 'Each day you read adds to your streak, and Progress shows how far you’ve come.' },
 ];
 
 function IntroArt({ k }) {

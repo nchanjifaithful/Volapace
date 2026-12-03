@@ -81,7 +81,7 @@ export function UpdateSheet({ close }) {
 
 // About: what Volapace is for, in two short paragraphs, then its key features
 export function AboutSheet({ close }) {
-  const feats = ['Reading plans by pages, time or chapters', 'One shared streak across all your books', 'Highlights, notes and bookmarks', 'Progress stats and a yearly goal', 'Works fully offline, nothing leaves your phone'];
+  const feats = ['Reading plans by pages, time or chapters', 'One shared streak across all your books', 'Highlights, notes and bookmarks', 'Progress stats and a yearly goal', 'Works offline. Nothing leaves your phone.'];
   const para = { fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', lineHeight: 1.5, margin: '0 0 10px' };
   return (
     <Popup>
@@ -92,10 +92,10 @@ export function AboutSheet({ close }) {
           <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>Version {Platform.appVersion()}</div>
         </div>
       </div>
-      <p style={para}>Volapace helps you read more, and more steadily. Add a book, choose a pace, and it turns the book into a few pages a day.</p>
-      <p style={{ ...para, marginBottom: 16 }}>As you read, it tracks your pages, time and streak, so you can see your progress and adjust your plan to fit your life.</p>
+      <p style={para}>Add a book and pick a pace, and Volapace splits it into a few pages a day.</p>
+      <p style={{ ...para, marginBottom: 16 }}>It tracks your pages, time and streak as you read. When life gets in the way, change the plan.</p>
       <div style={{ paddingTop: 14, borderTop: '1px solid var(--line)' }}>
-        <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13.5, color: 'var(--ink)', marginBottom: 6 }}>Key features</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13.5, color: 'var(--ink)', marginBottom: 6 }}>What it does</div>
         {feats.map(f => (
           <div key={f} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0', fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink)' }}>
             <span style={{ width: 18, height: 18, borderRadius: 999, background: 'var(--sage-soft)', color: 'var(--sage)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon name="check" size={12} weight="bold" /></span>{f}
@@ -147,7 +147,7 @@ export function AccountSheet({ close, account, onSave }) {
         </select>
         <Icon name="chevronDown" size={18} style={{ position: 'absolute', right: 14, bottom: 12, color: 'var(--ink-3)', pointerEvents: 'none' }} />
       </label>
-      <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', margin: '6px 4px 0' }}>New plans start at a pace that suits it.</div>
+      <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', margin: '6px 4px 0' }}>Your new plans start at a pace to match.</div>
       <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
         <Button variant="soft" style={{ flex: 1 }} onClick={close}>Cancel</Button>
         <Button style={{ flex: 2 }} onClick={() => { const a = { ...account, name: name.trim(), since: since || '' }; delete a.email; if (type) a.readerType = type; else delete a.readerType; if (photo) a.photo = photo; else delete a.photo; onSave(a); close(); }}>Save changes</Button>

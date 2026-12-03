@@ -118,10 +118,10 @@ export function DisplaySheet({ look, setLook, mode, setMode, snap, setSnap, zoom
         </div>
         {lbl('How you move between pages')}
         <Segmented value={mode} onChange={setMode} options={[['vertical', 'Scroll up & down', 'chevronDown'], ['horizontal', 'Swipe left & right', 'arrowRight']]} />
-        {mode === 'horizontal' && hint('Swipe left for the next page and right for the previous one, like turning pages in a book.')}
+        {mode === 'horizontal' && hint('Swipe left for the next page and right to go back.')}
         {mode === 'vertical' && (
           <div>
-            {hint(snap ? 'Each scroll settles at the top of a page, so one page fills the screen at a time.' : 'Pages run one after another, and you can stop anywhere, like a long document.')}
+            {hint(snap ? 'Each scroll stops at the top of a page, so one page fills the screen.' : 'Pages run on like one long document, and you can stop anywhere.')}
             <div style={{ marginTop: 10 }}><Segmented value={snap ? 'snap' : 'continuous'} onChange={v => setSnap(v === 'snap')} options={[['continuous', 'Continuous'], ['snap', 'One page at a time']]} /></div>
           </div>
         )}
@@ -176,7 +176,7 @@ export function NoteSheet({ hl, isNew, onSave, onDelete, onClose }) {
     <ReaderSheet title={hl.note ? 'Edit note' : 'Add a note'} onClose={onClose}>
       {!pageNote && <div style={{ padding: '10px 14px', borderLeft: `3px solid ${HL_SWATCH[color]}`, background: 'var(--fill)', borderRadius: '0 12px 12px 0', fontFamily: 'var(--font-serif)', fontSize: 15, lineHeight: 1.45, color: 'var(--ink)', marginBottom: 12, maxHeight: 110, overflow: 'auto' }}>&ldquo;{hl.text}&rdquo;</div>}
       {/* no autofocus: the keyboard opens only when you tap the box yourself */}
-      <textarea value={note} onChange={e => setNote(e.target.value)} placeholder={pageNote ? 'What’s on your mind about this page?' : 'Your thoughts on this passage'} rows={4}
+      <textarea value={note} onChange={e => setNote(e.target.value)} placeholder={pageNote ? 'Your note on this page' : 'Your note on this passage'} rows={4}
         style={{ width: '100%', boxSizing: 'border-box', resize: 'none', padding: 14, borderRadius: 16, border: '1px solid var(--line)', background: 'var(--surface)', outline: 'none', fontFamily: 'var(--font-ui)', fontSize: 15, lineHeight: 1.45, color: 'var(--ink)' }} />
       {pageNote ? <div style={{ height: 18 }} /> : <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '12px 0 16px' }}>
         <span style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', flex: 1 }}>Color</span>

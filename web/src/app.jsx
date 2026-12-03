@@ -210,7 +210,7 @@ export function App() {
     const active = activeBooks(ctx);
     const first = active[0];
     const late = first && behindOf(first.s);
-    const text = !first ? 'A few pages a day adds up. Pick up where you left off.'
+    const text = !first ? 'Pick up where you left off.'
       : late ? `You\u2019re ${plural(late.days, 'day')} behind on ${first.plan.title}. Read pages ${late.from}–${late.to} to catch up.`
       : (first.plan.goalType === 'time' ? `Read ${first.plan.minutes} minutes of ${first.plan.title}` : `Read pages ${first.plan.from}–${first.plan.to} of ${first.plan.title}`) + (active.length > 1 ? `, plus ${plural(active.length - 1, 'more book', 'more books')}.` : ' today.');
     const done = [...doneSet(ctx)].sort();

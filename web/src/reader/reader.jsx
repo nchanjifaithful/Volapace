@@ -111,7 +111,7 @@ function DayEnd({ d, status, onNext, vertical }) {
       </div>
       <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-ui)' }}>
         <div style={{ fontWeight: 600, fontSize: 14 }}>{today ? 'End of today’s reading' : cu ? `End of Day ${d + 1} · catch-up` : `End of Day ${d + 1}`}</div>
-        <div style={{ fontSize: 12, opacity: today ? 0.85 : 1, color: today ? '#fff' : 'var(--ink-2)', marginTop: 2 }}>{today ? 'That’s your goal for today. Keep going if you like.' : cu ? 'A missed day. Keep going to catch up.' : done ? 'Completed' : status === 'skipped' ? 'Skipped' : 'Planned for later'}</div>
+        <div style={{ fontSize: 12, opacity: today ? 0.85 : 1, color: today ? '#fff' : 'var(--ink-2)', marginTop: 2 }}>{today ? 'That’s today’s goal. Read on if you like.' : cu ? 'A missed day. Read on to catch up.' : done ? 'Completed' : status === 'skipped' ? 'Skipped' : 'Planned for later'}</div>
       </div>
       {onNext && <button onClick={onNext} style={{ height: 32, padding: '0 12px', borderRadius: 999, border: today ? 'none' : '1px solid var(--line)', background: today ? '#fff' : 'var(--fill)', color: today ? 'var(--sage)' : 'var(--ink)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 12.5, cursor: 'pointer', flexShrink: 0 }}>Keep reading</button>}
     </div>
@@ -931,8 +931,8 @@ export function ReaderScreen({ ctx, update, onBack, hostRef }) {
           return (
             <ReaderSheet title={cu.more ? `Day ${doneInfo.day} caught up` : 'You\u2019re caught up'} onClose={() => setSheet(null)} right={<span />}>
               <div style={{ fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', margin: '-6px 0 16px', lineHeight: 1.4 }}>
-                {cu.more ? `${plural(cu.more, 'more missed day', 'more missed days')} to go. Keep going and you\u2019re back on track today.`
-                  : cu.today && nx ? 'Every missed day is read. Next is today\u2019s own reading.' : 'Your plan is back on track.'}
+                {cu.more ? `${plural(cu.more, 'more missed day', 'more missed days')} to read, then you\u2019re back on track.`
+                  : cu.today && nx ? 'All missed days are read. Today\u2019s pages are next.' : 'Your plan is back on track.'}
               </div>
               {nx && (cu.more || cu.today) && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 16, marginBottom: 20, background: cu.more ? 'var(--amber-soft)' : 'var(--sage-soft)', border: `1px solid ${cu.more ? 'var(--amber-ring)' : 'var(--sage-ring)'}` }}>
@@ -952,7 +952,7 @@ export function ReaderScreen({ ctx, update, onBack, hostRef }) {
           );
         })() :
         <ReaderSheet title={doneInfo && doneInfo.ahead ? `Day ${doneInfo.day} done ahead of schedule` : 'Today’s reading is done'} onClose={() => setSheet(null)} right={<span />}>
-          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', margin: '-6px 0 20px', lineHeight: 1.4 }}>{plan.finished ? `All ${plural(plan.days, 'day')} complete. Book finished!` : `Day ${Math.max(1, plan.doneDays)} of ${plan.days} complete${doneInfo && doneInfo.ahead ? ' · you’re ahead of your plan' : ''}${cur ? ` · Day ${plan.doneDays + 1} is ${plural(cur.count, 'page')}` : ''}`}</div>
+          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', margin: '-6px 0 20px', lineHeight: 1.4 }}>{plan.finished ? `All ${plural(plan.days, 'day')} done. You finished the book.` : `Day ${Math.max(1, plan.doneDays)} of ${plan.days} complete${doneInfo && doneInfo.ahead ? ' · you’re ahead of your plan' : ''}${cur ? ` · Day ${plan.doneDays + 1} is ${plural(cur.count, 'page')}` : ''}`}</div>
           <StreakWeek ctx={ctx} style={{ marginBottom: 24 }} />
           <div style={{ display: 'flex', gap: 10, marginBottom: 4 }}>
             <Button variant="soft" style={{ flex: 1 }} onClick={() => setSheet(null)}>Keep reading</Button>

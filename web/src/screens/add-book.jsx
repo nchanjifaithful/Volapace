@@ -179,7 +179,7 @@ export function IncomingSheet({ entry, onAdd, onCancel }) {
         <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginTop: 2 }}>PDF{b.pages ? ` · ${plural(b.pages, 'page')}` : ''}</div>
         <div style={{ width: '100%', height: 1, background: 'var(--line)', margin: '16px 0' }} />
         <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 21, color: 'var(--ink)', letterSpacing: -0.4 }}>Add to your library?</div>
-        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)', marginTop: 4, lineHeight: 1.4 }}>It&rsquo;s saved in your Volapace folder, so you can plan it, read it and track your progress.</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)', marginTop: 4, lineHeight: 1.4 }}>Volapace saves a copy in its folder so you can plan it and track your reading.</div>
       </div>
       <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
         <Button variant="soft" style={{ flex: 1, padding: '0 12px', whiteSpace: 'nowrap' }} onClick={onCancel}>Not now</Button>

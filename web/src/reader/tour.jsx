@@ -6,11 +6,11 @@ import { Button, TextBtn } from '../ui/theme.jsx';
 // First-run walkthrough: it steps through the real reading screen, spotlighting one part at a time
 // (the page, today's progress, the page title, page turning, the toolbar and ⋮) with a short card.
 const READER_TOUR = [
-  ['page', 'Double-tap a page', 'It marks the page as read and a tick appears. Tap the dot in its corner to undo.'],
+  ['page', 'Double-tap a page', 'That marks it as read. Tap the dot in its corner to undo.'],
   ['progress', 'Today’s reading', 'This bar fills as you read today’s pages.'],
   ['title', 'Jump to any page', 'Tap the title to go to a page, or back to where today starts.'],
-  ['nav', 'Turn the pages', 'Swipe or scroll, or use Prev and Next. Pinch to zoom; one tap hides the controls.'],
-  ['tools', 'Your tools', 'Contents, search, bookmarks, notes and display settings live here.'],
+  ['nav', 'Turn the pages', 'Swipe or scroll, or use Prev and Next. Pinch to zoom, and tap once to hide the controls.'],
+  ['tools', 'Your tools', 'Contents, search, bookmarks, notes and display settings.'],
   ['more', 'More for this page', 'Mark it read, skip it, or add a note to it.'],
 ];
 

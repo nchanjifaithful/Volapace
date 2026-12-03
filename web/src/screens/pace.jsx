@@ -29,7 +29,7 @@ export function MaxDaysNote({ pages, at, left }) {
       <span style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', lineHeight: 1.4 }}>
         {pages <= 365
           ? <>Up to <b style={{ color: 'var(--ink)', fontWeight: 600 }}>{plural(cap, 'day')}</b>. The slowest pace is one page a day, and {left ? `${pages} page${pages === 1 ? ' is' : 's are'} left` : `this book has ${pages} page${pages === 1 ? '' : 's'} to read`}.</>
-          : <>Up to <b style={{ color: 'var(--ink)', fontWeight: 600 }}>365 days</b>. A plan can run for a year at most.</>}
+          : <>Up to <b style={{ color: 'var(--ink)', fontWeight: 600 }}>365 days</b>, the longest a plan can run.</>}
       </span>
     </div>
   );
@@ -85,7 +85,7 @@ export function PaceScreen({ go, back, ctx, update, openModal, closeModal, accou
   // a plan never has more days than reading pages (every day has at least one page)
   const capD = (d) => Math.max(1, Math.min(d, pages));
   const pickMode = (m) => { const M = MODES[m]; setMode(m); setBasis(M.basis); if (M.days) setDays(capD(M.days)); if (M.minutes) setMins(M.minutes); if (M.ppd) setPpd(Math.min(M.ppd, pages)); };
-  // your measured reading speed once there is one (Progress → Velocity), else a typical 32 pages an hour
+  // your measured reading speed once there is one (Progress → Reading speed), else a typical 32 pages an hour
   const measuredPph = readingPace(ctx).pph;
   const timePpd = Math.max(1, Math.round(mins * (measuredPph || PAGES_PER_HOUR) / 60));
   // chapter plans: each day starts on a chapter's first page

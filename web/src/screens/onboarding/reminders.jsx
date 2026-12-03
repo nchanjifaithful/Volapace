@@ -56,14 +56,14 @@ export function RemindersScreen({ ctx, update, go, back, onboarding }) {
   const rest = restDaysOf(ctx);
   return (
     <div style={{ minHeight: '100%', padding: 'calc(var(--sat) + 16px) 20px calc(var(--sab) + 36px)', boxSizing: 'border-box' }}>
-      <ScreenTop back={back} step={onboarding ? 'Step 3 of 4' : null} title={onboarding ? 'Stay on track' : 'Reminders'} sub={onboarding ? 'A daily nudge and your days off. More reminder options are in Profile.' : 'Gentle nudges, at times that suit you.'}
+      <ScreenTop back={back} step={onboarding ? 'Step 3 of 4' : null} title={onboarding ? 'Stay on track' : 'Reminders'} sub={onboarding ? 'Pick a reminder time and any days off. You can change both later in Profile.' : 'Choose when Volapace reminds you to read.'}
         right={onboarding ? <TextBtn onClick={() => go('summary')}>Skip</TextBtn> : null} />
 
       <Group title="Daily reminder">
         <Row icon="bell" title="Remind me to read" sub={n.on ? `Every day at ${fmt12(n.time)}` : 'Off'} control={<Toggle on={n.on} onChange={v => set('on', v)} />} last={!n.on}>
         </Row>
         {n.on && <div style={{ padding: '0 16px 14px' }}><TimeField value={n.time} onChange={v => set('time', v)} /></div>}
-        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)', padding: '0 16px 14px', marginTop: n.on ? -4 : 0 }}>Skipped automatically on days you&rsquo;ve already read.</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)', padding: '0 16px 14px', marginTop: n.on ? -4 : 0 }}>You won&rsquo;t get it on days you&rsquo;ve already read.</div>
       </Group>
 
       {!onboarding && <>
@@ -97,7 +97,7 @@ export function RemindersScreen({ ctx, update, go, back, onboarding }) {
       {(planned || onboarding) && (
         <Group title="Rest days">
           <div style={{ padding: 16 }}>
-            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', marginBottom: 12, lineHeight: 1.4 }}>No reading is planned on rest days. Use them to catch up, or just take the day off.</div>
+            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', marginBottom: 12, lineHeight: 1.4 }}>Plans skip these days. Use them to catch up or take the day off.</div>
             <RestDaysPicker value={rest} onChange={v => update(withRestDays(ctx, v))} />
             {ctx.days > 0 && <RestEffect ctx={ctx} />}
           </div>

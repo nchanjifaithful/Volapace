@@ -38,7 +38,7 @@ export function HelloScreen({ account = {}, onDone, onBack }) {
         })}
       </div>
       <div style={{ flex: 1 }} />
-      <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)', textAlign: 'center' }}>It sets the pace your first plan starts with. Everything stays on your phone.</div>
+      <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)', textAlign: 'center' }}>Your answer sets the pace of your first plan. It never leaves your phone.</div>
       </>}
     </div>
   );

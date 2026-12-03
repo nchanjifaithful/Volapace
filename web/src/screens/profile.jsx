@@ -66,7 +66,7 @@ export function YouScreen({ theme, setTheme, openModal, closeModal, account, set
           <div style={{ width: 36, height: 36, borderRadius: 999, background: 'var(--fill)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon name="refresh" size={18} /></div>
           <div style={{ flex: 1 }}>
             <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 15, color: 'var(--ink)' }}>Smart catch-up</div>
-            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>{ctx.autoCatchUp ? 'Missed pages spread automatically' : 'Ask before spreading missed pages'}</div>
+            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>{ctx.autoCatchUp ? 'Spreads missed pages over the next days' : 'Asks before spreading missed pages'}</div>
           </div>
           <Toggle on={!!ctx.autoCatchUp} onChange={v => update({ autoCatchUp: v })} />
         </div>
@@ -109,7 +109,7 @@ function PhotoSheet({ close, account, setAccount }) {
   const pick = async () => { const p = await Platform.pickImage(); if (p) setAccount({ ...account, photo: p }); close(); };
   return (
     <BottomSheet>
-      <SheetHeader icon="camera" title="Profile photo" sub="Shown on Home and in your profile" />
+      <SheetHeader icon="camera" title="Profile photo" sub="Shown on Today and in your profile" />
       <div style={{ display: 'flex', justifyContent: 'center', margin: '4px 0 20px' }}><Avatar account={account} size={96} /></div>
       <div style={{ display: 'flex', gap: 10 }}>
         {account.photo && <Button variant="soft" style={{ flex: 1 }} onClick={() => { const a = { ...account }; delete a.photo; setAccount(a); close(); }}>Remove</Button>}
