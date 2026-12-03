@@ -391,35 +391,55 @@ function MenuRow({ icon, label, sub, onClick, on }) {
 }
 
 // ── Reader ─────────────────────────────────────────────────
-// First-run walkthrough of the reader gestures
-function ReaderCoach({ onDone }) {
-  const rows = [
-    ['check', 'Double-tap a page', 'Marks it as read. Tap the dot in the corner to undo.'],
-    ['arrowRight', 'Scroll or swipe', 'Move between pages. Choose scrolling or swiping in Display.'],
-    ['plus', 'Pinch to zoom', 'Or use the − / + at the top right.'],
-    ['sliders', 'Tap once', 'Hides or shows the controls.'],
-  ];
+// First-run walkthrough: it steps through the real reading screen, spotlighting one part at a time
+// (the page, today's progress, the page title, page turning, the toolbar and ⋮) with a short card.
+const READER_TOUR = [
+  ['page', 'Double-tap a page', 'It marks the page as read and a tick appears. Tap the dot in its corner to undo.'],
+  ['progress', 'Today’s reading', 'This bar fills as you read today’s pages.'],
+  ['title', 'Jump to any page', 'Tap the title to go to a page, or back to where today starts.'],
+  ['nav', 'Turn the pages', 'Swipe or scroll, or use Prev and Next. Pinch to zoom; one tap hides the controls.'],
+  ['tools', 'Your tools', 'Contents, search, bookmarks, notes and display settings live here.'],
+  ['more', 'More for this page', 'Mark it read, skip it, or add a note to it.'],
+];
+function ReaderCoach({ rootRef, onDone }) {
+  const [i, setI] = React.useState(0);
+  const [box, setBox] = React.useState(null);
+  const [k, title, text] = READER_TOUR[i];
+  const last = i === READER_TOUR.length - 1;
+  React.useLayoutEffect(() => {
+    const measure = () => {
+      const root = rootRef.current, el = root && root.querySelector(`[data-tour="${k}"]`);
+      if (!el) { setBox(null); return; }
+      const r = el.getBoundingClientRect(), R = root.getBoundingClientRect();
+      const pad = k === 'page' ? -12 : 6;
+      setBox({ x: r.left - R.left - pad, y: r.top - R.top - pad, w: r.width + pad * 2, h: r.height + pad * 2, H: R.height });
+    };
+    // the reader's own ref is set after this first runs, so measure again on the next frame (and on resize)
+    measure(); const raf = requestAnimationFrame(measure); window.addEventListener('resize', measure);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', measure); };
+  }, [i]);
+  const below = box && box.y + box.h / 2 < box.H / 2; // the card goes on the roomier side of the spotlight
+  // a spotlight taller than half the screen (the page) keeps its card inside, near its foot
+  const card = !box ? { top: '40%' } : box.h > box.H / 2 ? { bottom: box.H - (box.y + box.h) + 16 } : below ? { top: Math.min(box.y + box.h + 12, box.H - 220) } : { bottom: box.H - box.y + 12 };
   return (
-    <div style={{ position: 'absolute', inset: 0, zIndex: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-      <div onClick={onDone} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.36)', animation: 'veilIn .2s' }} />
-      <div style={{ position: 'relative', width: '100%', maxWidth: 380, borderRadius: 'var(--card-radius)', background: 'var(--surface)', border: '1px solid var(--line)', padding: 20, animation: 'pop .3s cubic-bezier(.2,1.1,.4,1)' }}>
-        <Eyebrow style={{ marginBottom: 4 }}>Quick tour</Eyebrow>
-        <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 22, color: 'var(--ink)', letterSpacing: -0.4, marginBottom: 14 }}>Reading in Volapace</div>
-        {rows.map(([ic, t, s], i) => (
-          <div key={t} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '12px 0', borderBottom: i < rows.length - 1 ? '1px solid var(--line)' : 'none' }}>
-            <div style={{ width: 36, height: 36, borderRadius: 999, background: i === 0 ? READ_GREEN : 'var(--fill)', color: i === 0 ? '#fff' : 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon name={ic} size={18} weight={i === 0 ? 'bold' : 'regular'} /></div>
-            <div style={{ flex: 1, fontFamily: 'var(--font-ui)' }}>
-              <div style={{ fontWeight: 600, fontSize: 14.5, color: 'var(--ink)' }}>{t}</div>
-              <div style={{ fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2, lineHeight: 1.35 }}>{s}</div>
-            </div>
-          </div>
-        ))}
-        <Button full onClick={onDone} style={{ marginTop: 16 }}>Got it</Button>
+    <div style={{ position: 'absolute', inset: 0, zIndex: 9 }}>
+      {/* the spotlight: a hole in a dark veil, over the real control */}
+      <div style={{ position: 'absolute', left: box ? box.x : '50%', top: box ? box.y : '50%', width: box ? box.w : 0, height: box ? box.h : 0, borderRadius: 16,
+        boxShadow: '0 0 0 9999px rgba(0,0,0,0.58)', border: '2px solid rgba(255,255,255,0.9)', transition: 'all .35s cubic-bezier(.2,.8,.2,1)', pointerEvents: 'none' }} />
+      {k === 'page' && box && <div style={{ position: 'absolute', left: box.x + box.w / 2 - 28, top: box.y + box.h / 2 - 28, width: 56, height: 56, borderRadius: 999, border: '2px solid #fff', animation: 'tapPulse 1.4s ease-out infinite', pointerEvents: 'none' }} />}
+      <div onClick={e => e.stopPropagation()} style={{ position: 'absolute', left: 16, right: 16, ...card, padding: 16, borderRadius: 'var(--card-radius)', background: 'var(--surface)', border: '1px solid var(--line)', animation: 'fadeUp .3s cubic-bezier(.2,.8,.2,1)' }} key={i}>
+        <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 12, color: 'var(--sage)' }}>{i + 1} of {READER_TOUR.length}</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 17, color: 'var(--ink)', marginTop: 4, letterSpacing: -0.2 }}>{title}</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)', marginTop: 4, lineHeight: 1.4 }}>{text}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14 }}>
+          <div style={{ display: 'flex', gap: 5, flex: 1 }}>{READER_TOUR.map((_, j) => <span key={j} style={{ width: j === i ? 16 : 6, height: 6, borderRadius: 999, background: j === i ? 'var(--ink)' : 'var(--fill-2)', transition: 'all .25s' }} />)}</div>
+          {!last && <TextBtn onClick={onDone} style={{ padding: '8px 10px' }}>Skip</TextBtn>}
+          <Button size="sm" onClick={() => (last ? onDone() : setI(i + 1))}>{last ? 'Start reading' : 'Next'}</Button>
+        </div>
       </div>
     </div>
   );
 }
-
 function ReaderScreen({ ctx, update, onBack, hostRef }) {
   const plan = planOf(ctx);
   const planned = hasPlan(ctx);
@@ -1083,13 +1103,13 @@ function ReaderScreen({ ctx, update, onBack, hostRef }) {
       <div style={{ padding: 'calc(var(--sat) + 8px) 16px 10px', background: 'var(--cream)', borderBottom: '1px solid var(--line)', zIndex: 4, ...fade }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <BackBtn onClick={onBack} />
-          <button onClick={() => setSheet('goto')} style={{ flex: 1, minWidth: 0, textAlign: 'center', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+          <button data-tour="title" onClick={() => setSheet('goto')} style={{ flex: 1, minWidth: 0, textAlign: 'center', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
             <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15, color: 'var(--ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{plan.title}</div>
             <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)', marginTop: 2, display: 'inline-flex', alignItems: 'center', gap: 4 }}>Page {page} of {total} <Icon name="chevronDown" size={14} /></div>
           </button>
-          <IconBtn name="more" label="Page options" size={40} onClick={() => setSheet('menu')} />
+          <span data-tour="more" style={{ display: 'flex', borderRadius: 999 }}><IconBtn name="more" label="Page options" size={40} onClick={() => setSheet('menu')} /></span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12 }}>
+        <div data-tour="progress" style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12 }}>
           <div style={{ flex: 1 }}><ProgressBar value={plan.finished && planned ? 100 : pct} height={4} fill={!planned ? 'var(--ink)' : catchUp ? 'var(--amber)' : 'var(--sage)'} /></div>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: 'var(--font-ui)', fontSize: 12, fontWeight: 600, color: catchUp ? 'var(--amber)' : todayDone && planned ? 'var(--ok)' : 'var(--ink)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
             {catchUp ? <Icon name="clock" size={14} weight="bold" /> : todayDone && planned && !plan.finished && <Icon name="check" size={14} weight="bold" />}{headStatus}
@@ -1097,7 +1117,7 @@ function ReaderScreen({ ctx, update, onBack, hostRef }) {
         </div>
       </div>
 
-      <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
+      <div data-tour="page" style={{ flex: 1, minHeight: 0, position: 'relative' }}>
         <div ref={areaRef} onScroll={onScroll} onClick={onTap} onPointerDown={onPD} onPointerMove={onPM} onPointerUp={onPU} onPointerCancel={onPU}
           style={{ position: 'absolute', inset: 0, zIndex: 1, overflow: 'auto', overflowX: canSwipe ? 'hidden' : 'auto', cursor: 'default', touchAction: canSwipe ? 'pan-y' : 'pan-x pan-y',
             scrollSnapType: mode === 'vertical' && snap && fit && !pinch ? 'y proximity' : 'none', scrollPaddingTop: PAGE_GAP, overscrollBehavior: 'contain', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}>
@@ -1167,7 +1187,7 @@ function ReaderScreen({ ctx, update, onBack, hostRef }) {
       )}
 
       <div style={{ padding: '8px 12px calc(var(--sab) + 12px)', background: 'var(--cream)', borderTop: '1px solid var(--line)', zIndex: 4, ...fade }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
+        <div data-tour="nav" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
           <button onClick={() => turn(-1)} disabled={page <= 1} style={{ ...navBtn, background: 'var(--fill)', color: 'var(--ink)', border: '1px solid var(--line)', opacity: page <= 1 ? 0.4 : 1 }}><Icon name="arrowLeft" size={18} /> Prev</button>
           <div style={{ flex: 1, position: 'relative', height: 30, display: 'flex', alignItems: 'center' }}>
             <div style={{ position: 'absolute', left: 0, right: 0, height: 4, borderRadius: 999, background: 'var(--track-off)' }} />
@@ -1185,7 +1205,7 @@ function ReaderScreen({ ctx, update, onBack, hostRef }) {
           </div>
           <button onClick={() => turn(1)} disabled={page >= total} style={{ ...navBtn, background: 'var(--ink)', color: 'var(--cream)', border: '1px solid var(--ink)', opacity: page >= total ? 0.4 : 1 }}>Next <Icon name="arrowRight" size={18} /></button>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', marginTop: 6 }}>
+        <div data-tour="tools" style={{ display: 'flex', alignItems: 'center', marginTop: 6 }}>
           <ToolBtn icon="list" label="Contents" onClick={() => setSheet('contents')} />
           <ToolBtn icon="search" label="Search" on={!!(search.term && search.done)} onClick={() => setSheet('search')} />
           <ToolBtn icon={marked ? 'bookmarkOn' : 'bookmark'} label={marked ? 'Bookmarked' : 'Bookmark'} on={marked} onClick={toggleMark} />
@@ -1250,7 +1270,7 @@ function ReaderScreen({ ctx, update, onBack, hostRef }) {
           </div>
         </ReaderSheet>
       )}
-      {coach && doc && <ReaderCoach onDone={() => { setCoach(false); try { localStorage.setItem('vp_coach_reader', '1'); } catch (e) {} }} />}
+      {coach && doc && <ReaderCoach rootRef={rootRef} onDone={() => { setCoach(false); try { localStorage.setItem('vp_coach_reader', '1'); } catch (e) {} }} />}
     </div>
   );
 }

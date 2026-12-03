@@ -22,9 +22,9 @@ function AppSplash({ onDone }) {
 // ── Intro: what Volapace is, before "What are you reading next?" ──
 // Same visual language as the rest of the app: white page, ink type, bordered cards, red as the accent.
 const INTRO = [
-  { k: 'plan', eyebrow: 'Welcome to Volapace', title: 'Finish the books you start', body: 'Volapace turns any PDF or paper book into a few pages a day, so big books feel small.' },
-  { k: 'pace', eyebrow: 'Your pace', title: 'A plan that fits your days', body: 'Pick a finish date, pages a day or minutes a day. Miss a day and the plan quietly adjusts.' },
-  { k: 'private', eyebrow: 'Private', title: 'Yours, on this phone', body: 'Your books, notes, streaks and progress stay on your device. No account, no ads, no tracking.' },
+  { k: 'plan', eyebrow: 'Welcome to Volapace', title: 'Read a little, every day', body: 'Books change lives, one page at a time. Volapace helps you keep reading, day after day.' },
+  { k: 'pace', eyebrow: 'Your plan', title: 'Know what to read today', body: 'Add a book and pick a pace. Each day you get a short read you can finish.' },
+  { k: 'streak', eyebrow: 'Your growth', title: 'Watch the habit grow', body: 'Every day you read adds to your streak. Every book you finish moves you forward.' },
 ];
 
 function IntroArt({ k }) {
@@ -45,12 +45,19 @@ function IntroArt({ k }) {
     </div>
   );
   return (
-    <div style={{ ...card, width: 240, padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
-      <div style={{ width: 58, height: 58, borderRadius: 999, background: 'var(--sage-soft)', color: 'var(--sage)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name="lock" size={28} />
+    <div style={{ ...card, width: 260, padding: '20px 18px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ width: 36, height: 36, borderRadius: 999, background: 'var(--sage)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="flame" size={20} /></div>
+        <div style={{ fontFamily: 'var(--font-ui)' }}><div style={{ fontWeight: 600, fontSize: 17, color: 'var(--ink)' }}>12-day streak</div><div style={{ fontSize: 12, color: 'var(--ink-2)' }}>Your longest yet</div></div>
       </div>
-      <div style={{ display: 'flex', gap: 6 }}>{['Books', 'Notes', 'Streaks'].map(t => <span key={t} style={{ padding: '4px 12px', borderRadius: 999, background: 'var(--fill)', border: '1px solid var(--line)', fontFamily: 'var(--font-ui)', fontSize: 12, fontWeight: 500, color: 'var(--ink)' }}>{t}</span>)}</div>
-      <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)' }}>Stored only on this phone</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6 }}>
+        {'MTWTFSS'.split('').map((d, i) => (
+          <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, animation: `fadeUpIn .4s ${0.1 + i * 0.07}s both` }}>
+            <div style={{ width: 26, height: 26, borderRadius: 999, background: i < 6 ? 'var(--sage)' : 'var(--fill)', border: i === 6 ? '1.5px dashed var(--ink-3)' : 'none', boxSizing: 'border-box', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i < 6 && <Icon name="check" size={13} weight="bold" />}</div>
+            <span style={{ fontFamily: 'var(--font-ui)', fontSize: 10.5, color: 'var(--ink-3)' }}>{d}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -90,22 +97,27 @@ const READER_TYPES = [
 function HelloScreen({ account = {}, onDone, onBack }) {
   const [name, setName] = React.useState(account.name || '');
   const [type, setType] = React.useState(account.readerType || '');
-  const done = () => onDone({ name: name.trim(), ...(type ? { readerType: type } : {}) });
+  const [step, setStep] = React.useState(0); // 0: your name, 1: what kind of reader
+  const first = name.trim().split(/\s+/)[0];
+  const done = (t = type) => onDone({ name: name.trim(), ...(t ? { readerType: t } : {}) });
+  const pick = (k) => { setType(k); setTimeout(() => done(k), 260); };
   return (
     <div style={{ minHeight: '100%', padding: 'calc(var(--sat) + 16px) 20px calc(var(--sab) + 28px)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }}>
-      <ScreenTop back={onBack} step="About you" title="Nice to meet you" sub="Volapace keeps this on your phone. It just makes the app feel like yours."
-        right={<TextBtn onClick={() => onDone({})}>Skip</TextBtn>} />
-      <label style={{ display: 'block', padding: '10px 14px', borderRadius: 14, background: 'var(--fill)', border: '1px solid var(--line)', marginBottom: 24 }}>
-        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)' }}>What should we call you?</div>
-        <input value={name} onChange={e => setName(e.target.value)} placeholder="Your name" autoComplete="given-name" autoCapitalize="words" onKeyDown={e => e.key === 'Enter' && e.target.blur()}
-          style={{ width: '100%', border: 'none', outline: 'none', background: 'transparent', padding: '4px 0 0', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 17, color: 'var(--ink)' }} />
-      </label>
-      <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15, color: 'var(--ink)', margin: '0 4px 10px', letterSpacing: -0.2 }}>What kind of reader are you?</div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: SP.tile, marginBottom: 20 }}>
+      {step === 0 ? <>
+        <ScreenTop back={onBack} step="Step 1 of 2" title="Nice to meet you" sub="What should we call you?" right={<TextBtn onClick={() => onDone({})}>Skip</TextBtn>} />
+        <div style={{ animation: 'fadeUp .3s cubic-bezier(.2,.8,.2,1)' }}>
+          <input value={name} onChange={e => setName(e.target.value)} placeholder="Your name" autoComplete="given-name" autoCapitalize="words" onKeyDown={e => { if (e.key === 'Enter' && name.trim()) setStep(1); }}
+            style={{ width: '100%', boxSizing: 'border-box', height: 56, padding: '0 16px', borderRadius: 16, border: '1.5px solid var(--ink)', outline: 'none', background: 'var(--surface)', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 18, color: 'var(--ink)' }} />
+        </div>
+        <div style={{ flex: 1 }} />
+        <Button full icon="arrowRight" disabled={!name.trim()} onClick={() => setStep(1)}>Continue</Button>
+      </> : <>
+      <ScreenTop back={() => setStep(0)} step="Step 2 of 2" title={`Hi, ${first}`} sub="What kind of reader are you?" right={<TextBtn onClick={() => done('')}>Skip</TextBtn>} />
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: SP.tile, marginBottom: 20, animation: 'fadeUp .3s cubic-bezier(.2,.8,.2,1)' }}>
         {READER_TYPES.map(t => {
           const on = type === t.k;
           return (
-            <button key={t.k} onClick={() => setType(on ? '' : t.k)} style={{ padding: '14px 12px', borderRadius: 16, cursor: 'pointer', textAlign: 'left',
+            <button key={t.k} onClick={() => pick(t.k)} aria-pressed={on} style={{ padding: '14px 12px', borderRadius: 16, cursor: 'pointer', textAlign: 'left',
               background: on ? 'var(--ink)' : 'var(--fill)', color: on ? 'var(--cream)' : 'var(--ink)', border: on ? '1px solid var(--ink)' : '1px solid var(--line)', transition: 'all .15s' }}>
               <Icon name={t.icon} size={20} />
               <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 14.5, marginTop: 10 }}>{t.label}</div>
@@ -115,7 +127,8 @@ function HelloScreen({ account = {}, onDone, onBack }) {
         })}
       </div>
       <div style={{ flex: 1 }} />
-      <Button full icon="arrowRight" onClick={done}>{name.trim() ? `Continue as ${name.trim().split(/\s+/)[0]}` : 'Continue'}</Button>
+      <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)', textAlign: 'center' }}>It sets the pace your first plan starts with. Everything stays on your phone.</div>
+      </>}
     </div>
   );
 }
@@ -318,7 +331,7 @@ function SummaryScreen({ ctx, update, go, back }) {
       <div style={{ display: 'flex', gap: 14, alignItems: 'center', padding: '14px 16px', borderRadius: 'var(--card-radius)', background: 'var(--sage)', color: '#fff', marginBottom: SP.section }}>
         <BookCover book={cur.book} w={44} radius={6} style={{ boxShadow: 'none' }} />
         <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-ui)' }}>
-          <div style={{ fontSize: 13, fontWeight: 500, opacity: 0.85 }}>{ctx.mode || 'Custom'} pace &middot; {ctx.hasPdf ? 'PDF' : 'Paper book'}</div>
+          <div style={{ fontSize: 13, fontWeight: 500, opacity: 0.85 }}>{ctx.mode || 'Custom'} pace &middot; {ctx.hasPdf ? 'PDF' : 'Physical book'}</div>
           <div style={{ fontWeight: 600, fontSize: 20, letterSpacing: -0.4, lineHeight: 1.15, marginTop: 2, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>{plan.title}</div>
           <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}>{plural(plan.reading, 'page')}</div>
         </div>
@@ -408,7 +421,7 @@ function WelcomeScreen({ ctx, go, hostRef }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: 14, borderRadius: 'var(--card-radius)', background: 'var(--sage)', color: '#fff', marginBottom: 12, ...show(1) }}>
         <BookCover book={cur.book} w={long ? 92 : 76} radius={8} style={{ boxShadow: 'none', flexShrink: 0 }} />
         <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-ui)' }}>
-          <div style={{ fontSize: 12.5, fontWeight: 500, opacity: 0.85 }}>{ctx.hasPdf ? 'PDF' : 'Paper book'}</div>
+          <div style={{ fontSize: 12.5, fontWeight: 500, opacity: 0.85 }}>{ctx.hasPdf ? 'PDF' : 'Physical book'}</div>
           <div style={{ fontWeight: 600, fontSize: 19, letterSpacing: -0.3, lineHeight: 1.15, marginTop: 2, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>{plan.title}</div>
           <div style={{ marginTop: 10, padding: '8px 12px', borderRadius: 12, background: 'var(--surface)', color: 'var(--ink-2)', fontSize: 13.5, fontWeight: 500, lineHeight: 1.35 }}>
             Today: <b style={{ fontSize: 16, fontWeight: 600, color: 'var(--ink)' }}>{todayAmount}</b> ({todayRange})

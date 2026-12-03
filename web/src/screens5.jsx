@@ -145,7 +145,7 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
     onHold={() => (selecting ? toggle(b.id) : startSel(b.id))} selecting={selecting} selected={selSet.has(b.id)} />;
 
   return (
-    <div style={{ ...SCREEN_PAD, position: 'relative', paddingBottom: selecting ? 'calc(var(--sab) + 240px)' : SCREEN_PAD.paddingBottom }}
+    <div style={{ ...SCREEN_PAD, position: 'relative', paddingBottom: selecting ? 'calc(var(--sab) + 240px)' : 'calc(var(--sab) + 120px)' }}
       onClick={(e) => { if (selecting && !e.target.closest('[data-book],[data-selbar]')) setSel(null); }}>
       {(
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'relative', minHeight: 44 }}>
@@ -156,7 +156,7 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
             <div style={{ position: 'absolute', top: 52, right: 0, zIndex: 7, width: 236, padding: '4px 14px', borderRadius: 20, background: 'var(--surface)', border: '1px solid var(--line)', boxShadow: 'var(--shadow-float)', animation: 'pop .18s ease-out', transformOrigin: 'top right' }}>
               {[['check', 'Select books', 'Favorite, pause, finish or remove', () => { setMenu(false); startSel(null); }],
                 ['bookmark', 'All bookmarks', 'Saved pages across books', () => { setMenu(false); openModal(<AllBookmarksSheet ctx={ctx} close={closeModal} onOpen={(e, p) => { closeModal(); openBook(e, p); }} />); }],
-                ['plus', 'Add a book', 'A PDF or a paper book', () => { setMenu(false); go('upload'); }]].map(([ic, l, sub, fn], i, arr) => (
+                ['plus', 'Add a book', 'A PDF or a physical book', () => { setMenu(false); go('upload'); }]].map(([ic, l, sub, fn], i, arr) => (
                 <button key={l} onClick={fn} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', background: 'none', border: 'none', borderBottom: i < arr.length - 1 ? '1px solid var(--line)' : 'none', cursor: 'pointer', textAlign: 'left' }}>
                   <div style={{ width: 34, height: 34, borderRadius: 999, background: 'var(--fill)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon name={ic} size={18} /></div>
                   <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-ui)' }}>
@@ -186,8 +186,8 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
         <div style={{ textAlign: 'center', padding: '48px 12px 20px' }}>
           <div style={{ width: 64, height: 64, borderRadius: 999, background: 'var(--fill)', color: 'var(--ink-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}><Icon name="library" size={28} /></div>
           <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 17, color: 'var(--ink)' }}>Your library is empty</div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', marginTop: 6, lineHeight: 1.45 }}>Add a PDF or a paper book. PDFs in your Volapace folder appear here too.</div>
-          <div style={{ marginTop: 16 }}><Button icon="plus" onClick={() => go('upload')}>Add a book</Button></div>
+          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', marginTop: 6, lineHeight: 1.45 }}>Add a PDF or a physical book. PDFs in your Volapace folder appear here too.</div>
+          <div style={{ marginTop: 16, display: 'flex', justifyContent: 'center' }}><Button icon="plus" onClick={() => go('upload')}>Add a book</Button></div>
         </div>
       ) : <>
       <HScroll gap={8} style={{ marginBottom: 16 }}>
@@ -413,7 +413,7 @@ function YouScreen({ theme, setTheme, openModal, closeModal, account, setAccount
   const lib = useLib();
   const life = lifetimeStats(ctx);
   const tp = timeParts(life.secs);
-  const stats = [[life.booksAll, 'Finished'], [life.streak, 'Day streak'], [tp.n, tp.unit === 'reading' ? 'Time reading' : `Total ${tp.unit}`]];
+  const stats = [[life.booksAll, 'Books finished', 'bookCheck', 'var(--ok)', 'var(--ok-soft)'], [life.streak, 'Day streak', 'flame', 'var(--sage)', 'var(--sage-soft)'], [tp.n, tp.unit === 'reading' ? 'Time reading' : `Total ${tp.unit}`, 'clock', 'var(--amber)', 'var(--amber-soft)']];
   const n = notifyOf(ctx);
   const [folder, setFolder] = React.useState(() => Platform.folderInfo());
   React.useEffect(() => Platform.onResume(() => setFolder(Platform.folderInfo())), []);
@@ -434,15 +434,16 @@ function YouScreen({ theme, setTheme, openModal, closeModal, account, setAccount
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 20, color: name ? 'var(--ink)' : 'var(--ink-3)', letterSpacing: -0.3 }}>{name || 'Your name'}</div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)', marginTop: 2 }}>{[(typeof READER_TYPES !== 'undefined' && (READER_TYPES.find(t => t.k === account.readerType) || {}).label) || '', account.since ? `Reading since ${sinceLabel(account.since)}` : account.email || 'Stored only on this phone'].filter(Boolean).join(' · ')}</div>
+          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)', marginTop: 2 }}>{[(typeof READER_TYPES !== 'undefined' && (READER_TYPES.find(t => t.k === account.readerType) || {}).label) || '', account.since ? `Reading since ${sinceLabel(account.since)}` : 'Stored only on this phone'].filter(Boolean).join(' · ')}</div>
         </div>
         <button onClick={() => editAccount()} style={{ height: 34, padding: '0 14px', borderRadius: 999, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 13, cursor: 'pointer' }}>Edit</button>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 20 }}>
-        {stats.map(([v, l]) => (
-          <div key={l} style={{ padding: '14px 12px', borderRadius: 16, background: 'var(--fill)' }}>
-            <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 22, color: 'var(--ink)', letterSpacing: -0.5 }}>{v}</div>
-            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)', marginTop: 2 }}>{l}</div>
+        {stats.map(([v, l, ic, fg, bg]) => (
+          <div key={l} style={{ padding: '12px 12px 14px', borderRadius: 16, background: 'var(--surface)', border: '1px solid var(--line)' }}>
+            <div style={{ width: 30, height: 30, borderRadius: 999, background: bg, color: fg, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}><Icon name={ic} size={16} /></div>
+            <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 22, color: 'var(--ink)', letterSpacing: -0.5, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{v}</div>
+            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)', marginTop: 3 }}>{l}</div>
           </div>
         ))}
       </div>
@@ -680,13 +681,10 @@ function TimeField({ value, onChange, compact }) {
 
 function AccountSheet({ close, account, onSave }) {
   const [name, setName] = React.useState(account.name || '');
-  const [email, setEmail] = React.useState(account.email || '');
   const [since, setSince] = React.useState(/^\d{4}-\d{2}-\d{2}$/.test(account.since || '') ? account.since : '');
   const [type, setType] = React.useState(account.readerType || ''); // same choice as on first run; it sets the pace new plans start with
   const [photo, setPhoto] = React.useState(account.photo || ''); // applied with Save, like the other fields
   const pickPhoto = async () => { const p = await Platform.pickImage(); if (p) setPhoto(p); };
-  const validEmail = !email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  const ok = validEmail;
   const field = (label, value, set, props = {}) => (
     <label style={{ display: 'block', padding: '10px 14px', borderRadius: 14, background: 'var(--fill)', border: '1px solid var(--line)' }}>
       <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)' }}>{label}</div>
@@ -709,8 +707,6 @@ function AccountSheet({ close, account, onSave }) {
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {field('Display name', name, setName, { autoComplete: 'name', placeholder: 'Your name' })}
-        {field('Email (optional)', email, setEmail, { type: 'email', autoComplete: 'email', placeholder: 'you@example.com' })}
-        {!validEmail && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--sage)', marginTop: -4, paddingLeft: 4 }}>Enter a valid email address</div>}
         {field('Reading since', since, setSince, { type: 'date', max: dayISO(TODAY) })}
       </div>
       {/* reader type: a dropdown, same choices as on first run; it sets the pace new plans start with */}
@@ -726,7 +722,7 @@ function AccountSheet({ close, account, onSave }) {
       <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', margin: '6px 4px 0' }}>New plans start at a pace that suits it.</div>
       <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
         <Button variant="soft" style={{ flex: 1 }} onClick={close}>Cancel</Button>
-        <Button style={{ flex: 2 }} disabled={!ok} onClick={() => { const a = { ...account, name: name.trim(), email: email.trim(), since: since || '' }; if (type) a.readerType = type; else delete a.readerType; if (photo) a.photo = photo; else delete a.photo; onSave(a); close(); }}>Save changes</Button>
+        <Button style={{ flex: 2 }} onClick={() => { const a = { ...account, name: name.trim(), since: since || '' }; delete a.email; if (type) a.readerType = type; else delete a.readerType; if (photo) a.photo = photo; else delete a.photo; onSave(a); close(); }}>Save changes</Button>
       </div>
     </BottomSheet>
   );
@@ -929,7 +925,7 @@ function importData(data, ctx, update, account, setAccount) {
     else Lib.upsert({ id: entry.id, snap: merge(entry.snap || {}), ...(s.finishedAt ? { finishedAt: s.finishedAt } : {}) });
   });
   try { localStorage.setItem('vp_import', JSON.stringify(pend)); } catch (e) {}
-  if (data.account && setAccount && (!account.name || !account.email)) setAccount({ ...account, ...(account.name ? {} : { name: data.account.name || '' }), ...(account.email ? {} : { email: data.account.email || '' }) });
+  if (data.account && setAccount && !account.name && data.account.name) setAccount({ ...account, name: data.account.name });
   if (Object.keys(patch).length) update(patch);
   return out;
 }

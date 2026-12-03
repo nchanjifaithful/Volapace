@@ -25,9 +25,9 @@ const fmtDate = (d) => `${WDAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDat
 
 // ── Screen 3: Pace Configurator ─────────────────────────────
 const MODES = {
-  sprinter: { label: 'Sprinter', days: 4, desc: 'Finish in a few intense sittings', icon: 'flame' },
-  casual:   { label: 'Casual',   days: 14, desc: 'A relaxed couple of weeks', icon: 'clock' },
-  scholar:  { label: 'Scholar',  days: 30, desc: 'Small daily increments, deep notes', icon: 'sparkle' },
+  sprinter: { label: 'Sprinter', basis: 'deadline', days: 7, desc: 'Finish in a week', icon: 'flame' },
+  casual:   { label: 'Casual',   basis: 'time', minutes: 5, desc: 'Five minutes a day', icon: 'clock' },
+  scholar:  { label: 'Scholar',  basis: 'effort', ppd: 10, desc: 'Steady pages every day', icon: 'sparkle' },
 };
 
 function readingDaysUntil(target, rest) {
@@ -109,17 +109,18 @@ function PaceScreen({ go, back, ctx, update, openModal, closeModal, account = {}
   const rangeSub = skip.length === 0 ? (total === 1 ? '1 page' : `All ${total} pages`) : plural(pages, 'page') + (startP > 1 || endP < total ? ` \u00b7 p. ${startP}\u2013${endP}` : '') + (extraOn.length ? ` \u00b7 ${extraOn.length} skipped` : '');
   const rt = READER_TYPES.find(t => t.k === account.readerType) || null;
   const [mode, setMode] = React.useState(draft ? 'custom' : rt ? rt.mode : 'casual');
-  const [basis, setBasis] = React.useState(!draft ? 'deadline' : draft.goalType === 'time' ? 'time' : draft.goalType === 'chapters' ? 'chapters' : draft.planBy ? 'deadline' : 'effort');
-  const [days, setDays] = React.useState(draft ? draft.days : rt ? MODES[rt.mode].days : 14);
+  const M0 = MODES[rt ? rt.mode : 'casual'];
+  const [basis, setBasis] = React.useState(!draft ? M0.basis : draft.goalType === 'time' ? 'time' : draft.goalType === 'chapters' ? 'chapters' : draft.planBy ? 'deadline' : 'effort');
+  const [days, setDays] = React.useState(draft ? draft.days : M0.days || 14);
   const [cpd, setCpd] = React.useState((draft && draft.chPerDay) || 1);
-  const [ppd, setPpd] = React.useState((draft && draft.ppd) || 16);
-  const [mins, setMins] = React.useState((draft && draft.minutes) || 20);
+  const [ppd, setPpd] = React.useState((draft && draft.ppd) || M0.ppd || 16);
+  const [mins, setMins] = React.useState((draft && draft.minutes) || M0.minutes || 20);
 
   const rest = restDaysOf(ctx);
 
   // a plan never has more days than reading pages (every day has at least one page)
   const capD = (d) => Math.max(1, Math.min(d, pages));
-  const pickMode = (m) => { setMode(m); const d = capD(MODES[m].days); setDays(d); setPpd(Math.ceil(pages / d)); setBasis('deadline'); };
+  const pickMode = (m) => { const M = MODES[m]; setMode(m); setBasis(M.basis); if (M.days) setDays(capD(M.days)); if (M.minutes) setMins(M.minutes); if (M.ppd) setPpd(Math.min(M.ppd, pages)); };
   // your measured reading speed once there is one (Progress → Velocity), else a typical 32 pages an hour
   const measuredPph = readingPace(ctx).pph;
   const timePpd = Math.max(1, Math.round(mins * (measuredPph || PAGES_PER_HOUR) / 60));
@@ -159,7 +160,7 @@ function PaceScreen({ go, back, ctx, update, openModal, closeModal, account = {}
               background: on ? 'var(--ink)' : 'var(--fill)', color: on ? 'var(--cream)' : 'var(--ink)', border: on ? '1px solid var(--ink)' : '1px solid var(--line)', transition: 'all .15s' }}>
               <Icon name={m.icon} size={20} />
               <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15, marginTop: 10 }}>{m.label}</div>
-              <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, opacity: 0.7, marginTop: 2 }}>{plural(capD(m.days), 'day')}</div>
+              <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, opacity: 0.7, marginTop: 2 }}>{m.basis === 'deadline' ? plural(capD(m.days), 'day') : m.basis === 'time' ? `${m.minutes} min a day` : `${plural(Math.min(m.ppd, pages), 'page')} a day`}</div>
             </button>
           );
         })}

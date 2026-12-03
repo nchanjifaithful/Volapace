@@ -46,7 +46,7 @@ function TodayScreen({ go, ctx = {}, account, openBook }) {
         <div style={{ borderRadius: 'var(--card-radius)', background: 'var(--sage)', color: '#fff', padding: 20, marginBottom: 12 }}>
           <div style={{ width: 48, height: 48, borderRadius: 999, background: 'rgba(255,255,255,0.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}><Icon name={finished ? 'check' : 'book'} size={24} /></div>
           <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 21, letterSpacing: -0.3, lineHeight: 1.15 }}>{finished ? 'Book finished. What’s next?' : lib.length ? 'Pick a book to plan' : 'Start your first reading plan'}</div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, opacity: 0.85, marginTop: 6, lineHeight: 1.4 }}>Add a PDF or a paper book, set a pace, and Volapace turns it into a few pages a day.</div>
+          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, opacity: 0.85, marginTop: 6, lineHeight: 1.4 }}>Add a book you want to read. Volapace gives you a short, doable read each day.</div>
           <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
             <button onClick={() => go('upload')} style={featBtn(true)}>Add a book</button>
             {lib.length > 0 && <button onClick={() => go('library')} style={featBtn(false)}>Open library</button>}
@@ -222,7 +222,7 @@ function TodayCard({ ctx, b, featured, onRead, onPlan }) {
       </div>
       {/* actions: full width under the book, so long labels never run past the card */}
       <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-        <button onClick={stop(onRead)} style={{ ...btn(true), ...cardBtn }}>{s.hasPdf ? (behind ? 'Catch up' : done ? 'Read ahead' : read > 0 ? 'Continue reading' : 'Start reading') : 'Log pages'}</button>
+        <button onClick={stop(onRead)} style={{ ...btn(true), ...cardBtn }}>{s.hasPdf ? (behind ? 'Catch up' : done ? 'Read ahead' : read > 0 ? 'Continue reading' : 'Start reading') : 'Record reading'}</button>
         <button onClick={stop(onPlan)} style={{ ...btn(false), ...cardBtn }}>View plan</button>
       </div>
     </TapCard>
@@ -265,7 +265,7 @@ function FreeCard({ ctx, b, featured, onRead, onPlan }) {
       </div>
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-        <button onClick={stop(onRead)} style={{ ...btn(true), ...cardBtn }}>{b.pdf ? 'Continue reading' : 'Log pages'}</button>
+        <button onClick={stop(onRead)} style={{ ...btn(true), ...cardBtn }}>{b.pdf ? 'Continue reading' : 'Record reading'}</button>
         <button onClick={stop(onPlan)} style={{ ...btn(false), ...cardBtn }}>Create a plan</button>
       </div>
     </TapCard>
@@ -437,6 +437,18 @@ function ProgressScreen({ ctx = {}, go, update, openModal, closeModal }) {
           <GoalCalendar range={range} ctx={ctx} />
         </PCard>
 
+        {range === 'year' && (
+          <PCard>
+            <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15.5, color: 'var(--ink)', letterSpacing: -0.2 }}>{cheer.title}</div>
+            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginTop: 4, lineHeight: 1.4 }}>{cheer.sub}</div>
+            <div style={{ marginTop: 12, position: 'relative' }}>
+              <ProgressBar value={cheer.pct} height={6} />
+              {cheer.marker != null && <div title="Where you should be today" style={{ position: 'absolute', left: `${Math.min(100, cheer.marker)}%`, top: -3, width: 2, height: 12, borderRadius: 1, background: 'var(--ink)' }} />}
+            </div>
+            <TextBtn onClick={() => openModal(<YearGoalSheet close={closeModal} value={life.goal} done={life.books} onSave={v => update({ yearGoal: v })} />)} style={{ padding: 0, marginTop: 12, color: 'var(--ink)' }}>Change goal</TextBtn>
+          </PCard>
+        )}
+
         {/* time: a track per day (week), week (month) or month (year), filling from the bottom */}
         <SectionHead title="Time invested" style={{ marginTop: 8 }} />
         <PCard style={{ padding: '14px 16px' }}>
@@ -483,8 +495,8 @@ function ProgressScreen({ ctx = {}, go, update, openModal, closeModal }) {
         </PCard>
 
 
-        {/* today's minutes, against a real target only: your daily average, or your time-based plans */}
-        <PCard style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px' }}>
+        {/* today's minutes (This week only), against a real target only: your daily average, or your time-based plans */}
+        {range === 'week' && <PCard style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px' }}>
           {target && tm.mins > 0 && tm.mins >= target
             ? <div key="hit" style={{ width: 36, height: 36, borderRadius: 999, background: READ_GREEN, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, animation: 'pop .4s cubic-bezier(.2,1.4,.4,1)' }}><Icon name="check" size={20} weight="bold" /></div>
             : <Ring value={target ? Math.min(100, tm.mins / Math.max(1, target) * 100) : 0} size={36} stroke={4}><Icon name="clock" size={14} style={{ color: 'var(--ink)' }} /></Ring>}
@@ -498,7 +510,7 @@ function ProgressScreen({ ctx = {}, go, update, openModal, closeModal }) {
                 : <>{-tm.diff} min under your daily average of {tm.avg}</>}
             </div>
           </div>
-        </PCard>
+        </PCard>}
 
         {/* this week / month / year: three figures as rows */}
         <SectionHead title={rangeName} style={{ marginTop: 8 }} />
@@ -511,17 +523,7 @@ function ProgressScreen({ ctx = {}, go, update, openModal, closeModal }) {
             </div>
           ))}
         </div>
-        {range === 'year' ? (
-          <PCard style={{ marginTop: 12 }}>
-            <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15.5, color: 'var(--ink)', letterSpacing: -0.2 }}>{cheer.title}</div>
-            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginTop: 4, lineHeight: 1.4 }}>{cheer.sub}</div>
-            <div style={{ marginTop: 12, position: 'relative' }}>
-              <ProgressBar value={cheer.pct} height={6} />
-              {cheer.marker != null && <div title="Where you should be today" style={{ position: 'absolute', left: `${Math.min(100, cheer.marker)}%`, top: -3, width: 2, height: 12, borderRadius: 1, background: 'var(--ink)' }} />}
-            </div>
-            <TextBtn onClick={() => openModal(<YearGoalSheet close={closeModal} value={life.goal} done={life.books} onSave={v => update({ yearGoal: v })} />)} style={{ padding: 0, marginTop: 12, color: 'var(--ink)' }}>Change goal</TextBtn>
-          </PCard>
-        ) : <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', margin: '8px 2px 0' }}>{cheer.sub}</div>}
+        {range !== 'year' && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', margin: '8px 2px 0' }}>{cheer.sub}</div>}
 
         <SectionHead title="Reading habits" style={{ marginTop: SP.section }} />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>

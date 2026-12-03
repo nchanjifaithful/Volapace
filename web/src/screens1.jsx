@@ -31,7 +31,7 @@ function UploadScreen({ go, startBook, openBook, onClose, onSkip }) {
       </div>
 
       <h1 style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 34, lineHeight: 1.08, color: 'var(--ink)', margin: '0 0 8px', letterSpacing: -0.8 }}>What are you<br/>reading next?</h1>
-      <p style={{ fontFamily: 'var(--font-ui)', fontSize: 15, color: 'var(--ink-2)', margin: '0 0 24px', lineHeight: 1.4 }}>Add a PDF from your phone. It stays on this device, works offline, and opens right where you left off.</p>
+      <p style={{ fontFamily: 'var(--font-ui)', fontSize: 15, color: 'var(--ink-2)', margin: '0 0 24px', lineHeight: 1.4 }}>Pick a PDF from your phone, or add the book you&rsquo;re holding.</p>
 
       <div onClick={choose}
         style={{ borderRadius: 'var(--card-radius)', padding: '40px 20px', textAlign: 'center', cursor: 'pointer', marginBottom: 12,
@@ -45,7 +45,7 @@ function UploadScreen({ go, startBook, openBook, onClose, onSkip }) {
 
       <Button full icon="upload" onClick={choose} disabled={busy}>Choose a PDF</Button>
       <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
-        <Button variant="soft" icon="book" style={{ flex: 1, fontSize: 14.5 }} onClick={() => go('scan')}>Add a paper book</Button>
+        <Button variant="soft" icon="book" style={{ flex: 1, fontSize: 14.5 }} onClick={() => go('scan')}>I&rsquo;m reading a physical book</Button>
       </div>
       <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)', marginTop: 14, lineHeight: 1.45, textAlign: 'center' }}>
         <FolderHint />
@@ -63,69 +63,85 @@ function UploadScreen({ go, startBook, openBook, onClose, onSkip }) {
   );
 }
 
-// ── Screen 2: Paper book ────────────────────────────────────
-// The prototype simulated an AI cover scan. There is no on-device recogniser in this build,
-// so paper books are entered by hand and tracked by logging pages on Today.
+// ── Screen 2: A physical book ───────────────────────────────
+// Three short steps, one at a time: the book (title, then author), how many pages, and its cover (a photo
+// of your copy, or one of the cover styles). It's tracked by recording the pages you read.
 function ScanScreen({ back, startBook }) {
+  const [step, setStep] = React.useState(0); // 0: the book · 1: pages · 2: cover
   const [title, setTitle] = React.useState('');
   const [author, setAuthor] = React.useState('');
   const [pages, setPages] = React.useState(0);
-  const ok = title.trim().length > 0 && pages > 0;
-  const field = (label, value, set, props = {}) => (
-    <label style={{ display: 'block', padding: '10px 14px', borderRadius: 14, background: 'var(--fill)', border: '1px solid var(--line)' }}>
-      <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)' }}>{label}</div>
-      <input value={value} onChange={e => set(e.target.value)} {...props}
-        style={{ width: '100%', border: 'none', outline: 'none', background: 'transparent', padding: '4px 0 0', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 16, color: 'var(--ink)' }} />
-    </label>
-  );
+  const [photo, setPhoto] = React.useState('');
+  const [theme, setTheme] = React.useState(0);
+  const t = title.trim(), a = author.trim();
+  const book = { title: t || 'Your book', author: a, paper: true, coverImg: photo || null, coverTheme: theme };
   const add = () => {
     const id = 'p' + Date.now().toString(36);
-    const t = title.trim(), a = author.trim();
-    Lib.upsert({ id, paper: true, title: t, author: a, pages, addedAt: Date.now() });
+    Lib.upsert({ id, paper: true, title: t, author: a, pages, addedAt: Date.now(), ...(photo ? { cover: photo } : { coverTheme: theme }) });
     startBook({ pages, title: t, author: a, hasPdf: false, bookId: id, page: 1, doneDays: 0, fromScan: true });
   };
-
+  const pickPhoto = async () => { const p = await Platform.pickImage('cover'); if (p) setPhoto(p); };
+  const steps = [
+    { title: 'What are you reading?', ok: !!t },
+    { title: 'How many pages?', ok: pages > 0 },
+    { title: 'Pick a cover', ok: true },
+  ];
+  const s = steps[step];
+  const next = () => (step < 2 ? setStep(step + 1) : add());
+  const input = (value, set, props) => (
+    <input value={value} onChange={e => set(e.target.value)} {...props}
+      style={{ width: '100%', boxSizing: 'border-box', height: 54, padding: '0 16px', borderRadius: 16, border: '1.5px solid var(--line)', outline: 'none', background: 'var(--surface)', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 17, color: 'var(--ink)' }}
+      onFocus={e => { e.target.style.borderColor = 'var(--ink)'; }} onBlur={e => { e.target.style.borderColor = 'var(--line)'; }} />
+  );
   return (
-    <div style={{ minHeight: '100%', padding: 'calc(var(--sat) + 8px) 20px calc(var(--sab) + 40px)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-        <BackBtn onClick={back} />
-        <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15, color: 'var(--ink)' }}>Paper book</span>
-        <div style={{ width: 40 }} />
+    <div style={{ minHeight: '100%', padding: 'calc(var(--sat) + 16px) 20px calc(var(--sab) + 28px)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }}>
+      <ScreenTop back={step ? () => setStep(step - 1) : back} step={`Physical book · ${step + 1} of 3`} title={s.title} />
+
+      <div key={step} style={{ animation: 'fadeUp .3s cubic-bezier(.2,.8,.2,1)' }}>
+        {step === 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {input(title, setTitle, { placeholder: 'Book title', autoCapitalize: 'words', autoFocus: true, onKeyDown: e => { if (e.key === 'Enter' && t) setStep(1); } })}
+            {/* the author shows once there's a title */}
+            {t && <div style={{ animation: 'fadeUp .25s' }}>{input(author, setAuthor, { placeholder: 'Author (optional)', autoCapitalize: 'words', onKeyDown: e => { if (e.key === 'Enter') setStep(1); } })}</div>}
+          </div>
+        )}
+
+        {step === 1 && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, padding: '20px 0' }}>
+            <Stepper label={'−'} onClick={() => setPages(p => Math.max(0, p - 1))} />
+            <input inputMode="numeric" autoFocus value={pages || ''} placeholder="0" onChange={e => setPages(Math.min(9999, Math.max(0, parseInt(e.target.value.replace(/\D/g, '') || '0'))))}
+              onKeyDown={e => { if (e.key === 'Enter' && pages > 0) setStep(2); }}
+              style={{ width: 120, height: 64, textAlign: 'center', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 32, color: 'var(--ink)', background: 'var(--surface)', border: '1.5px solid var(--ink)', borderRadius: 16, outline: 'none', letterSpacing: -0.8 }} />
+            <Stepper label="+" onClick={() => setPages(p => Math.min(9999, p + 1))} />
+          </div>
+        )}
+
+        {step === 2 && <>
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
+            <BookCover book={book} w={128} radius={10} style={{ boxShadow: 'none' }} />
+          </div>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 20 }}>
+            <Button size="sm" variant="soft" icon="camera" style={{ boxShadow: 'inset 0 0 0 1px var(--line)' }} onClick={pickPhoto}>{photo ? 'Change photo' : 'Add a photo'}</Button>
+            {photo && <Button size="sm" variant="soft" style={{ boxShadow: 'inset 0 0 0 1px var(--line)' }} onClick={() => setPhoto('')}>Use a style</Button>}
+          </div>
+          {!photo && <>
+            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', margin: '0 2px 10px' }}>Or pick a style</div>
+            <HScroll gap={10}>
+              {COVER_THEMES.map((_, k) => (
+                <button key={k} onClick={() => setTheme(k)} aria-label={`Cover style ${k + 1}`} aria-pressed={theme === k} style={{ flexShrink: 0, padding: 3, borderRadius: 12, border: 'none', background: 'none', cursor: 'pointer', scrollSnapAlign: 'start', outline: theme === k ? '2px solid var(--ink)' : 'none', outlineOffset: 0 }}>
+                  <BookCover book={{ ...book, coverImg: null, coverTheme: k }} w={64} radius={8} style={{ boxShadow: 'none' }} />
+                </button>
+              ))}
+            </HScroll>
+          </>}
+        </>}
       </div>
 
-      <div style={{ textAlign: 'center', marginBottom: 20 }}>
-        <Eyebrow style={{ marginBottom: 4 }}>Reading a printed copy?</Eyebrow>
-        <h1 style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 28, color: 'var(--ink)', margin: 0, letterSpacing: -0.6 }}>Tell us about it</h1>
-      </div>
-
-      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 20 }}>
-        <BookCover book={{ title: title.trim() || 'Your book', author: author.trim(), paper: true }} w={132} radius={10} />
-      </div>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 12 }}>
-        {field('Title', title, setTitle, { placeholder: 'Book title', autoCapitalize: 'words' })}
-        {field('Author (optional)', author, setAuthor, { placeholder: 'Author', autoCapitalize: 'words' })}
-      </div>
-
-      <Card pad={16} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-        <div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15, color: 'var(--ink)' }}>Total pages</div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2 }}>The last numbered page</div>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Stepper label={'−'} onClick={() => setPages(p => Math.max(0, p - 1))} />
-          <input inputMode="numeric" value={pages || ''} placeholder="0" onChange={e => setPages(Math.min(9999, Math.max(0, parseInt(e.target.value.replace(/\D/g, '') || '0'))))}
-            style={{ width: 64, textAlign: 'center', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 19, color: 'var(--ink)', background: 'var(--fill)', border: '1px solid var(--line)', borderRadius: 12, height: 44, outline: 'none' }} />
-          <Stepper label="+" onClick={() => setPages(p => Math.min(9999, p + 1))} />
-        </div>
-      </Card>
-
-      <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', textAlign: 'center', marginBottom: 12, lineHeight: 1.4 }}>Paper books are tracked by logging pages on Today.</div>
-      <Button full icon="arrowRight" disabled={!ok} onClick={add}>Set my reading pace</Button>
+      <div style={{ flex: 1, minHeight: 20 }} />
+      <Button full icon="arrowRight" disabled={!s.ok} onClick={next}>{step < 2 ? 'Continue' : 'Set my reading pace'}</Button>
     </div>
   );
 }
-
 function Stepper({ label, onClick }) {
   return (
     <button onClick={onClick} style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 999, border: '1px solid var(--line)', background: 'var(--fill)', color: 'var(--ink)', fontFamily: 'var(--font-ui)', fontSize: 22, fontWeight: 500, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}>{label}</button>

@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
     final Speaker speaker = new Speaker(this);
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private String pickCb, saveCb, imageCb, textCb;
+    private boolean imageCover; // the picked image is a book cover (2:3), not a square photo
     private byte[] saveData;
     private String incoming;           // JSON of a book handed over by another app, until the UI takes it
     private boolean dark, askedNotify;
@@ -207,7 +208,8 @@ public class MainActivity extends Activity {
         if (req == REQ_IMAGE) {
             String cb = imageCb; imageCb = null;
             if (uri == null) { resolve(cb, null); return; }
-            io.execute(() -> resolve(cb, squarePhoto(uri)));
+            boolean cover = imageCover;
+            io.execute(() -> resolve(cb, squarePhoto(uri, cover)));
             return;
         }
         if (req == REQ_TEXT) {
@@ -252,14 +254,14 @@ public class MainActivity extends Activity {
         } catch (Exception e) { return "{\"error\":\"unreadable\"}"; }
     }
 
-    // ── profile photo: picked from the gallery, cropped to a 256 px square on the phone ──
-    void pickImage(String cb) {
+    // ── profile photo (a 256 px square) or book cover (320 × 480), picked from the gallery and cropped on the phone ──
+    void pickImage(String cb, boolean cover) {
         if (imageCb != null) resolve(imageCb, null);
-        imageCb = cb;
+        imageCb = cb; imageCover = cover;
         Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
         try { startActivityForResult(Intent.createChooser(i, null), REQ_IMAGE); } catch (Exception e) { resolve(cb, null); imageCb = null; }
     }
-    private String squarePhoto(Uri uri) {
+    private String squarePhoto(Uri uri, boolean cover) {
         try {
             android.graphics.Bitmap src;
             if (Build.VERSION.SDK_INT >= 28) {
@@ -272,9 +274,11 @@ public class MainActivity extends Activity {
                 android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options(); o.inSampleSize = 4;
                 try (InputStream in = getContentResolver().openInputStream(uri)) { src = android.graphics.BitmapFactory.decodeStream(in, null, o); }
             }
-            int s = Math.min(src.getWidth(), src.getHeight());
-            android.graphics.Bitmap sq = android.graphics.Bitmap.createBitmap(src, (src.getWidth() - s) / 2, (src.getHeight() - s) / 2, s, s);
-            android.graphics.Bitmap out = android.graphics.Bitmap.createScaledBitmap(sq, 256, 256, true);
+            int W = src.getWidth(), H = src.getHeight();
+            // the largest centred crop with the target shape: square, or 2:3 for a cover
+            int cw = cover ? Math.min(W, H * 2 / 3) : Math.min(W, H), ch = cover ? cw * 3 / 2 : cw;
+            android.graphics.Bitmap sq = android.graphics.Bitmap.createBitmap(src, (W - cw) / 2, (H - ch) / 2, cw, ch);
+            android.graphics.Bitmap out = cover ? android.graphics.Bitmap.createScaledBitmap(sq, 320, 480, true) : android.graphics.Bitmap.createScaledBitmap(sq, 256, 256, true);
             java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
             out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, b);
             return new JSONObject().put("data", "data:image/jpeg;base64," + android.util.Base64.encodeToString(b.toByteArray(), android.util.Base64.NO_WRAP)).toString();

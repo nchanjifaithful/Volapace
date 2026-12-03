@@ -121,16 +121,19 @@ const Platform = (() => {
     },
     stopSpeaking() { if (N && N.stopSpeaking) N.stopSpeaking(); else if (window.speechSynthesis) window.speechSynthesis.cancel(); },
     // Profile photo: resolves with a small square JPEG data URL, or null.
-    pickImage() {
-      if (N) return call((id) => N.pickImage(id)).then(r => (r && r.data) || null);
+    // shape 'cover' crops to a 2:3 book cover (320 × 480); otherwise a 256 px square photo
+    pickImage(shape) {
+      const cover = shape === 'cover';
+      if (N) return call((id) => (cover && N.pickCover ? N.pickCover(id) : N.pickImage(id))).then(r => (r && r.data) || null);
       return new Promise((res) => {
         const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*';
         input.oncancel = () => res(null);
         input.onchange = () => {
           const f = input.files[0]; if (!f) return res(null);
           const img = new Image(); img.onload = () => {
-            const s = Math.min(img.width, img.height), c = document.createElement('canvas'); c.width = c.height = 256;
-            c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256);
+            const cw = cover ? Math.min(img.width, img.height * 2 / 3) : Math.min(img.width, img.height), ch = cover ? cw * 1.5 : cw;
+            const c = document.createElement('canvas'); c.width = cover ? 320 : 256; c.height = cover ? 480 : 256;
+            c.getContext('2d').drawImage(img, (img.width - cw) / 2, (img.height - ch) / 2, cw, ch, 0, 0, c.width, c.height);
             res(c.toDataURL('image/jpeg', 0.85)); URL.revokeObjectURL(img.src);
           };
           img.onerror = () => res(null); img.src = URL.createObjectURL(f);

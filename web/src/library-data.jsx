@@ -13,11 +13,17 @@ const COVER_PALETTES = [
   { bg: ['#2B5A57', '#163230'], ink: '#E7F4F1', accent: '#7FC4B8' },
   { bg: ['#1c1c1c', '#0d0d0d'], ink: '#FFFFFF', accent: '#D90429' },
 ];
-function coverStyleFor(title, paper) {
+const COVER_LAYOUTS = ['classic', 'band', 'minimal'];
+// A physical book can pick its cover style (theme = a palette and a layout, see COVER_THEMES);
+// otherwise the style follows from the title.
+function coverStyleFor(title, paper, theme) {
   let h = 7; const s = title || ''; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  const p = COVER_PALETTES[h % COVER_PALETTES.length];
-  return { layout: ['classic', 'band', 'minimal'][(h >> 3) % 3], ...p, eyebrow: paper ? 'Paper book' : 'PDF' };
+  const t = theme != null && COVER_THEMES[theme] ? COVER_THEMES[theme] : null;
+  const p = COVER_PALETTES[t ? t[0] : h % COVER_PALETTES.length];
+  return { layout: t ? t[1] : COVER_LAYOUTS[(h >> 3) % 3], ...p, eyebrow: paper ? 'Physical book' : 'PDF' };
 }
+// the styles offered when adding a physical book: [palette, layout]
+const COVER_THEMES = [[0, 'classic'], [3, 'band'], [6, 'minimal'], [1, 'classic'], [4, 'minimal'], [7, 'band'], [2, 'band'], [5, 'classic'], [3, 'minimal']];
 
 // Library entry (+ live ctx for the open book) -> book model used by covers, cards and rows
 function entryBook(e, ctx = {}) {
@@ -37,7 +43,7 @@ function entryBook(e, ctx = {}) {
   return {
     id: e.id, user: true, entry: e, pdf: !e.paper, paper: !!e.paper, coverImg: e.cover || null,
     title: e.title || 'Untitled', author: e.author || '', pages, page, planPct: pct, status,
-    genre: e.paper ? 'Paper book' : 'PDF', cover: coverStyleFor(e.title, e.paper),
+    genre: e.paper ? 'Physical book' : 'PDF', cover: coverStyleFor(e.title, e.paper, e.coverTheme),
     dayLabel: finished ? (fin ? `Finished ${new Date(fin).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : 'Finished') : hasPlan ? `Day ${Math.min(s.days, (s.doneDays || 0) + 1)} of ${s.days}` : started ? 'No plan' : '',
     snap: s, planned: hasPlan, fav: !!e.fav,
   };
@@ -57,7 +63,7 @@ const STATUS_META = {
 // ── Typographic cover (original artwork, parameterized) ───────
 function BookCover({ book, w = 150, radius = 10, style = {}, foot = 0, head = 0 }) {
   if (book.coverImg) return <img src={book.coverImg} alt="" loading="lazy" decoding="async" style={{ width: w, height: w * 1.5, borderRadius: radius, objectFit: 'cover', objectPosition: 'top', background: '#fff', display: 'block', flexShrink: 0, boxShadow: 'inset 0 0 0 1px var(--line)', ...style }} />;
-  if (!book.cover) book = { ...book, cover: coverStyleFor(book.title, book.paper) };
+  if (!book.cover) book = { ...book, cover: coverStyleFor(book.title, book.paper, book.coverTheme) };
   const c = book.cover;
   const h = w * 1.5;
   const wrap = {
@@ -143,4 +149,4 @@ function StatusBadge({ status, style = {} }) {
   );
 }
 
-Object.assign(window, { isFav, setFav, STATUS_META, BookCover, StatusBadge, entryBook, coverStyleFor });
+Object.assign(window, { isFav, setFav, STATUS_META, BookCover, StatusBadge, entryBook, coverStyleFor, COVER_THEMES });

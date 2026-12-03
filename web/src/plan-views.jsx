@@ -56,14 +56,14 @@ function planDays(ctx, sched = planSchedule(ctx)) {
 }
 
 // One day in a calendar grid
-function CalCell({ c, label, h = 46 }) {
+function CalCell({ c, label, h = 46, faded }) {
   if (!c) return <div style={{ height: h }} />;
   const st = c.status, on = st === 'today', dn = st === 'done';
   const bg = on ? 'var(--sage)' : dn ? 'var(--ink)' : st === 'upcoming' || st === 'skipped' ? 'var(--fill)' : 'transparent';
   const fg = on || dn ? '#fff' : st ? 'var(--ink)' : 'var(--ink-3)';
   const border = c.finish && !on && !dn ? '1.5px solid var(--ink)' : st === 'rest' ? '1.5px dashed var(--dash)' : '1.5px solid transparent';
   return (
-    <div style={{ height: h, borderRadius: 12, background: bg, color: fg, border, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, fontFamily: 'var(--font-ui)', opacity: st === 'skipped' ? 0.5 : 1 }}>
+    <div style={{ height: h, borderRadius: 12, background: bg, color: fg, border, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, fontFamily: 'var(--font-ui)', opacity: faded ? 0.25 : st === 'skipped' ? 0.5 : 1, transition: 'opacity .2s' }}>
       <span style={{ fontWeight: 600, fontSize: 15, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{c.date.getDate()}</span>
       {st && <span style={{ fontSize: 9.5, fontWeight: 500, opacity: on || dn ? 0.85 : 1, color: on || dn ? '#fff' : 'var(--ink-2)', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', padding: '0 2px' }}>
         {dn ? 'done' : st === 'rest' ? 'rest' : st === 'skipped' ? 'missed' : label}
@@ -73,7 +73,7 @@ function CalCell({ c, label, h = 46 }) {
 }
 
 // Mon–Sun calendar of the given cells (empty slots before the first day and after the last)
-function PlanCalendar({ cells, unit, sched, h }) {
+function PlanCalendar({ cells, unit, sched, h, match }) {
   if (!cells.length) return null;
   const lead = (cells[0].date.getDay() + 6) % 7;
   const slots = [...Array(lead).fill(null), ...cells];
@@ -84,7 +84,7 @@ function PlanCalendar({ cells, unit, sched, h }) {
         {'MTWTFSS'.split('').map((l, k) => <div key={k} style={{ textAlign: 'center', fontFamily: 'var(--font-ui)', fontSize: 10.5, fontWeight: 500, color: 'var(--ink-3)' }}>{l}</div>)}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 5 }}>
-        {slots.map((c, k) => <CalCell key={k} c={c} h={h} label={c && c.i >= 0 ? unit.day(sched[c.i]) : ''} />)}
+        {slots.map((c, k) => <CalCell key={k} c={c} h={h} faded={!!(c && match && c.i >= 0 && !match(c))} label={c && c.i >= 0 ? unit.day(sched[c.i]) : ''} />)}
       </div>
     </div>
   );
@@ -130,8 +130,9 @@ function ScheduleSection({ ctx, chs, go }) {
   const sched = planSchedule(ctx);
   const { cells, dates, first, last } = planDays(ctx, sched);
   const unit = planUnit(ctx, chs);
-  const [view, setViewRaw] = React.useState(() => { try { return localStorage.getItem('vp_schedview') || 'list'; } catch (e) { return 'list'; } });
-  const setView = (v) => { setViewRaw(v); try { localStorage.setItem('vp_schedview', v); } catch (e) {} };
+  const [view, setViewRaw] = React.useState(() => { try { return localStorage.getItem('vp_schedule_view') || 'grid'; } catch (e) { return 'grid'; } });
+  const [filter, setFilter] = React.useState('upcoming'); // 'upcoming' | 'done' | 'all'
+  const setView = (v) => { setViewRaw(v); try { localStorage.setItem('vp_schedule_view', v); } catch (e) {} };
   if (!cells.length) return null;
   const weeks = Math.ceil((((first.getDay() + 6) % 7) + cells.length) / 7);
   const long = weeks > LONG_WEEKS;
@@ -145,6 +146,10 @@ function ScheduleSection({ ctx, chs, go }) {
   });
   months.forEach(m => { m.days = m.cells.filter(c => c.i >= 0); m.done = m.days.filter(c => c.status === 'done').length; });
   const openRead = (i) => ctx.hasPdf && go ? () => go('reader', { page: sched[i].from }) : null;
+  const isDone = (c) => c.status === 'done' || c.status === 'skipped';
+  const days = cells.filter(c => c.i >= 0), nDone = days.filter(isDone).length;
+  const match = (c) => filter === 'all' || (filter === 'done' ? isDone(c) : !isDone(c));
+  const count = (n) => <span style={{ opacity: 0.6, fontWeight: 500 }}>{n}</span>;
   return (
     <div style={{ marginTop: 8 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
@@ -152,16 +157,19 @@ function ScheduleSection({ ctx, chs, go }) {
           <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 17, color: 'var(--ink)', letterSpacing: -0.2 }}>Schedule</span>
           <span style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{plural(sched.length, 'day')} &middot; {shortRange(first, last)}</span>
         </div>
-        <Segmented size="sm" value={view} onChange={setView} options={[['list', null, 'list', 'List view'], ['grid', null, 'grid', 'Calendar view']]} />
+        <Segmented size="sm" value={view} onChange={setView} options={[['grid', null, 'grid', 'Calendar view'], ['list', null, 'list', 'List view']]} />
       </div>
-      <div key={view} style={{ animation: 'fadeUp .22s cubic-bezier(.2,.8,.2,1)' }}>
+      <Segmented value={filter} onChange={setFilter} style={{ marginBottom: 12 }} options={[['upcoming', <>Upcoming {count(days.length - nDone)}</>, null, 'Upcoming'], ['done', <>Done {count(nDone)}</>, null, 'Done'], ['all', <>All {count(days.length)}</>, null, 'All']]} />
+      <div key={view + filter} style={{ animation: 'fadeUp .22s cubic-bezier(.2,.8,.2,1)' }}>
         {view === 'grid'
-          ? (long ? <MonthCalendars months={months} unit={unit} sched={sched} /> : (
+          ? (long ? <MonthCalendars months={months} unit={unit} sched={sched} match={match} /> : (
             <div>
-              <PlanCalendar cells={cells} unit={unit} sched={sched} />
+              <PlanCalendar cells={cells} unit={unit} sched={sched} match={match} />
               <CalLegend />
             </div>))
-          : (long ? <MonthList months={months} sched={sched} unit={unit} openRead={openRead} /> : <WeekList cells={cells} sched={sched} openRead={openRead} />)}
+          : (days.some(match)
+            ? (long ? <MonthList months={months} sched={sched} unit={unit} openRead={openRead} match={match} /> : <WeekList cells={cells} sched={sched} openRead={openRead} match={match} />)
+            : <div style={{ padding: '14px 16px', borderRadius: 16, background: 'var(--fill)', fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)' }}>{filter === 'done' ? 'Days you finish show up here.' : 'Every day of this plan is done.'}</div>)}
       </div>
     </div>
   );
@@ -174,7 +182,7 @@ const CalLegend = () => (
 );
 
 // Long plans, calendar: a pill per month (with how much of it is done), then that month
-function MonthCalendars({ months, unit, sched }) {
+function MonthCalendars({ months, unit, sched, match }) {
   const cur = months.findIndex(m => m.cells.some(c => c.status === 'today')) ;
   const [sel, setSel] = React.useState(cur >= 0 ? cur : Math.max(0, months.findIndex(m => m.done < m.days.length)));
   const m = months[Math.min(sel, months.length - 1)];
@@ -197,7 +205,7 @@ function MonthCalendars({ months, unit, sched }) {
         <span style={{ fontWeight: 600, fontSize: 14.5, color: 'var(--ink)' }}>{m.date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span>
         <span style={{ fontSize: 12, color: 'var(--ink-2)' }}>{plural(m.days.length, 'reading day')}{a ? ` · p. ${a}–${b}` : ''}</span>
       </div>
-      <PlanCalendar cells={m.cells} unit={unit} sched={sched} />
+      <PlanCalendar cells={m.cells} unit={unit} sched={sched} match={match} />
       <CalLegend />
     </div>
   );
@@ -225,10 +233,10 @@ function DayRow({ c, d, openRead, last }) {
 }
 
 // Short plans, list: one outlined card per week ("This week", "Next week", then dates)
-function WeekList({ cells, sched, openRead }) {
+function WeekList({ cells, sched, openRead, match }) {
   const groups = [];
   const thisMon = dayISO(mondayOf(TODAY)), nextMon = dayISO(shiftDay(mondayOf(TODAY), 7));
-  cells.filter(c => c.i >= 0).forEach(c => {
+  cells.filter(c => c.i >= 0 && match(c)).forEach(c => {
     const k = dayISO(mondayOf(c.date));
     let g = groups.find(x => x.k === k);
     if (!g) { g = { k, days: [] }; groups.push(g); }
@@ -253,7 +261,7 @@ function WeekList({ cells, sched, openRead }) {
 }
 
 // Long plans, list: a row per month that opens to its days (6 at first, then Show all)
-function MonthList({ months, sched, openRead }) {
+function MonthList({ months, sched, openRead, match }) {
   const cur = months.findIndex(m => m.cells.some(c => c.status === 'today'));
   const [open, setOpen] = React.useState(() => new Set([cur >= 0 ? cur : 0]));
   const [all, setAll] = React.useState(() => new Set());
@@ -264,7 +272,9 @@ function MonthList({ months, sched, openRead }) {
         if (!m.days.length) return null;
         const isOpen = open.has(k), finished = m.done === m.days.length;
         const a = sched[m.days[0].i].from, b = sched[m.days[m.days.length - 1].i].to;
-        const shown = all.has(k) ? m.days : m.days.slice(0, 6);
+        const list = m.days.filter(match);
+        if (!list.length) return null;
+        const shown = all.has(k) ? list : list.slice(0, 6);
         return (
           <div key={m.key} style={{ borderBottom: k < months.length - 1 ? '1px solid var(--line)' : 'none' }}>
             <button onClick={() => flip(open, k, setOpen)} aria-expanded={isOpen} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', border: 'none', background: 'transparent', cursor: 'pointer', textAlign: 'left', fontFamily: 'var(--font-ui)' }}>
@@ -276,8 +286,8 @@ function MonthList({ months, sched, openRead }) {
             </button>
             {isOpen && (
               <div style={{ borderTop: '1px solid var(--line)' }}>
-                {shown.map((c, j) => <DayRow key={c.i} c={c} d={sched[c.i]} openRead={openRead} last={j === shown.length - 1 && m.days.length <= 6} />)}
-                {m.days.length > 6 && <button onClick={() => flip(all, k, setAll)} style={{ width: '100%', height: 40, border: 'none', borderTop: '1px solid var(--line)', background: 'transparent', cursor: 'pointer', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13, color: 'var(--ink-2)' }}>{all.has(k) ? 'Show less' : `Show all ${m.days.length} days`}</button>}
+                {shown.map((c, j) => <DayRow key={c.i} c={c} d={sched[c.i]} openRead={openRead} last={j === shown.length - 1 && list.length <= 6} />)}
+                {list.length > 6 && <button onClick={() => flip(all, k, setAll)} style={{ width: '100%', height: 40, border: 'none', borderTop: '1px solid var(--line)', background: 'transparent', cursor: 'pointer', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13, color: 'var(--ink-2)' }}>{all.has(k) ? 'Show less' : `Show all ${list.length} days`}</button>}
               </div>
             )}
           </div>

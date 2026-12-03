@@ -533,7 +533,7 @@ function ProgressCard({ book, page, total, onClick, style = {} }) {
       <BookCover book={book} w={56} radius={7} style={{ boxShadow: 'none' }} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 16, color: 'var(--ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', letterSpacing: -0.2 }}>{book.title}</div>
-        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>{book.author && book.author !== 'PDF' && book.author !== 'On this phone' ? `By ${book.author}` : (book.paper ? 'Paper book' : 'On this phone')}</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>{book.author && book.author !== 'PDF' && book.author !== 'On this phone' ? `By ${book.author}` : (book.paper ? 'Physical book' : 'On this phone')}</div>
         <div style={{ margin: '12px 0 8px' }}><ProgressBar value={pct} height={5} fill="var(--ink)" /></div>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-ui)', fontSize: 11.5, color: 'var(--ink-2)', fontVariantNumeric: 'tabular-nums' }}>
           <span>{pct}% complete</span><span>Page {Math.max(1, page)} of {total}</span>

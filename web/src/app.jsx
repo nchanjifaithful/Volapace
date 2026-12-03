@@ -182,9 +182,10 @@ function App() {
     const done = [...doneSet(ctx)].sort();
     Platform.setReminder({ on: !!n.on && (active.length > 0 || Lib.list().length > 0), time: n.time, rescueTime: n.rescueTime, rescue: !!n.rescue && streakCount(doneSet(ctx)) > 0, text,
       lastDone: done[done.length - 1] || '', quiet: q.on ? { from: q.from, to: q.to, days: Object.keys(q.days).filter(d => q.days[d]) } : null });
-    // the covers of the books being read (plans first), for the top-right of the widget
-    const reading = [...active.map(b => b.entry), ...freeBooks(ctx, new Set(active.map(b => b.entry.id))).map(b => b.entry)].slice(0, 3);
-    Platform.setWidget({ days: done.slice(-400), book: first ? first.plan.title : '', covers: reading.map(e => ({ id: e.id, title: e.title || '', paper: !!e.paper })) });
+    // the covers of the books being read (plans first), for the widget; `total` lets it show +N for the rest
+    const all = [...active.map(b => b.entry), ...freeBooks(ctx, new Set(active.map(b => b.entry.id))).map(b => b.entry)];
+    Platform.setWidget({ days: done.slice(-400), book: first ? first.plan.title : '', total: all.length,
+      covers: all.slice(0, 3).map(e => ({ id: e.id, title: e.title || '', paper: !!e.paper })) });
   }, [ctx.notify, ctx.quiet, ctx.doneDates, ctx.bookId, ctx.days, ctx.doneDays, ctx.finishedAt, ctx.paused, ctx.planDraft, ctx.restDays, ctx.planVer, ctx.planDays, ctx.skip, ctx.goalType, ctx.minutes, ctx.title]);
 
   // Tapping a reminder or the home-screen widget lands on Today
