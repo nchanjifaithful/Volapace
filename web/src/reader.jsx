@@ -29,12 +29,15 @@ const Lib = {
   subscribe(fn) { this.subs.add(fn); return () => this.subs.delete(fn); },
   get(id) { return this.list().find(b => b.id === id) || null; },
   // books shown in the app ("Remove from library only" hides an entry but keeps its file)
-  visible() { return this.list().filter(b => !b.hidden); },
+  visible() { const l = this.list(); if (this._vSrc !== l) { this._vSrc = l; this._v = l.filter(b => !b.hidden); } return this._v; },
   hide(id) { const l = this.list().map(b => b.id === id ? { ...b, hidden: true } : b); this.save(l); },
   heal() {
     const l = this.list(); let ch = false;
     l.forEach(e => {
-      if (e.snap && e.snap.pages && e.pages && e.snap.pages !== e.pages) { delete e.snap; ch = true; }
+      if (e.snap && e.snap.pages && e.pages && e.snap.pages !== e.pages) {
+        const { days, doneDays, planDays, readPages, countedPages, skip, ...keep } = e.snap;
+        e.snap = { ...keep, pages: e.pages }; ch = true;
+      }
       if (e.chapters && !e.chManual) { delete e.chapters; ch = true; } // chapters guessed by older versions
     });
     if (ch) this.save([...l]);
@@ -90,7 +93,7 @@ function applyImported(entry) {
 }
 
 // Fields that belong to one book (swapped in/out when you switch books)
-const BOOK_FIELDS = ['bookDates', 'paused', 'chPerDay', 'countedPages', 'readPages', 'dayDates', 'restDays', 'planDraft', 'planStartDate', 'searchState', 'fromScan', 'planStart', 'planVer', 'bookId', 'title', 'author', 'pages', 'hasPdf', 'page', 'skip', 'days', 'ppd', 'doneDays', 'mode', 'time', 'remindOn', 'catchUp', 'bookmarks', 'highlights', 'goalType', 'minutes', 'planDays', 'finishedAt', 'pageLook', 'scrollMode', 'vSnap', 'readerZoom', 'draftPrev', 'paperDay', 'planAnchor'];
+const BOOK_FIELDS = ['bookDates', 'paused', 'chPerDay', 'countedPages', 'readPages', 'dayDates', 'restDays', 'planDraft', 'planStartDate', 'searchState', 'fromScan', 'planStart', 'planVer', 'bookId', 'title', 'author', 'pages', 'hasPdf', 'page', 'skip', 'days', 'ppd', 'doneDays', 'mode', 'time', 'remindOn', 'catchUp', 'bookmarks', 'highlights', 'goalType', 'minutes', 'planDays', 'finishedAt', 'pageLook', 'scrollMode', 'vSnap', 'readerZoom', 'draftPrev', 'paperDay', 'planAnchor', 'planBy'];
 const pickBook = (ctx) => BOOK_FIELDS.reduce((o, k) => (ctx[k] !== undefined ? { ...o, [k]: ctx[k] } : o), {});
 const clearBook = (ctx) => { const c = { ...ctx }; BOOK_FIELDS.forEach(k => delete c[k]); return c; };
 
@@ -102,7 +105,6 @@ async function coverDataURL(doc, w = 160) {
 }
 
 // Content-hash ids make duplicate files collapse on their own (the native index keeps one per hash).
-async function dedupeLibrary() {}
 
 // Chapter start pages from the PDF outline (empty when the PDF has none)
 async function outlinePages(doc) {
@@ -146,7 +148,7 @@ const PdfStore = {
       const lib = await loadPdfJs();
       const src = await Platform.pdfSource(id);
       const doc = await lib.getDocument({ ...src, ...PDF_OPTS }).promise;
-      if (this._openingId !== id) return doc;
+      if (this._openingId !== id) { doc.destroy().catch(() => {}); return null; }
       if (this.doc && this.doc !== doc) this.doc.destroy().catch(() => {});
       this.doc = doc; this.id = id; this.chapters = [];
       try { localStorage.setItem('vp_current', id); } catch (e) {}
@@ -169,8 +171,10 @@ const PdfStore = {
         if (this.doc === doc) { this.chapters = ch; this.subs.forEach(fn => fn(doc)); }
       });
       return doc;
-    })().finally(() => { this._opening = null; });
-    return this._opening;
+    })();
+    const p = this._opening;
+    p.finally(() => { if (this._opening === p) this._opening = null; }).catch(() => {});
+    return p;
   },
   // Pick a PDF; it is copied into the Volapace folder and opened.
   async importPicked() {
@@ -178,7 +182,7 @@ const PdfStore = {
     if (!f) return null;
     if (f.error) throw new Error(f.error);
     await Lib.sync();
-    if (!Lib.get(f.id)) Lib.upsert({ id: f.id, file: f.name, title: f.title || f.name.replace(/\.pdf$/i, ''), author: '', pages: f.pages || 0, cover: Platform.coverUrl(f), addedAt: Date.now() });
+    if (!Lib.get(f.id)) Lib.upsert(applyImported({ id: f.id, file: f.name, title: f.title || f.name.replace(/\.pdf$/i, ''), author: '', pages: f.pages || 0, cover: Platform.coverUrl(f), addedAt: Date.now() }));
     const doc = await this.openId(f.id);
     return { doc, entry: Lib.get(f.id) };
   },
@@ -186,7 +190,10 @@ const PdfStore = {
   setChapters(id, pages) {
     const list = [...new Set(pages)].sort((a, b) => a - b).map((p, i) => ({ title: `Chapter ${i + 1}`, page: p }));
     Lib.upsert({ id, chapters: list.length ? list : null, chManual: list.length > 0 });
-    if (this.id === id) { this.chapters = list; this.subs.forEach(fn => fn(this.doc)); }
+    if (this.id === id) {
+      this.chapters = list; this.subs.forEach(fn => fn(this.doc));
+      if (!list.length && this.doc) { const doc = this.doc; outlinePages(doc).then(ch => { if (this.doc === doc) { this.chapters = ch.length >= 2 ? ch : []; this.subs.forEach(fn => fn(doc)); } }); }
+    }
     return list;
   },
   async restore() {
@@ -249,7 +256,7 @@ function planOf(ctx) {
   const d = sched[di];
   const ppd = ctx.ppd || Math.ceil((n - start) / days);
   const finished = doneDays >= days;
-  return { goalType, minutes, pages, list, reading: n, skipped: pages - n, days, ppd, doneDays, day: Math.min(days, doneDays + 1), fromIdx: d.fromIdx, from: d.from, to: d.to, goal: d.toIdx - d.fromIdx + 1, title: ctx.title || 'Your book', finished, start, sched };
+  return { goalType, minutes, pages, list, reading: n, skipped: pages - n, days, ppd, doneDays, day: Math.min(days, doneDays + 1), fromIdx: d.fromIdx, from: d.from, to: d.to, goal: d.count, title: ctx.title || 'Your book', finished, start, sched };
 }
 
 // Where the reader opens. A book with a plan opens at the first page still to read on the day you're
@@ -275,7 +282,10 @@ function doneSet(ctx) { return new Set(ctx.doneDates || []); }
 // A book's plan is live once Summary → Start has been tapped
 const hasPlan = (s) => !!(s && s.days && !s.planDraft);
 // Has this book's own daily reading been finished today? (Each book has its own day; the streak is shared.)
-function bookDoneToday(s) {
+// A plan day finished today counts only once nothing is owed any more: finishing missed days (catching
+// up) doesn't make today's own reading done.
+function bookDoneToday(s) { return touchedToday(s) && !owedOf(s); }
+function touchedToday(s) {
   const t = dayISO(TODAY);
   return (s.bookDates || []).includes(t) || Object.values(s.dayDates || {}).includes(t);
 }
@@ -323,9 +333,42 @@ function readingDaysFrom(fromISO, to, rest) { // reading days d with from <= d <
   while (d <= to && n < 2000) { if (!off.has(d.getDay())) n++; d.setDate(d.getDate() + 1); }
   return n;
 }
+// ── Rest days and the finish date ────────────────────────────
+// A plan set by a finish date keeps it (planBy, an ISO date): when rest days change, the pages left are
+// spread over the reading days left before that date, so each day has a few more or fewer pages. Plans
+// set by pages or minutes a day keep their daily amount, and the finish date moves instead.
+function withRestDays(s, rest) {
+  const out = { restDays: rest };
+  if (!s.days || !s.planBy || s.goalType === 'chapters' || (!hasPlan(s) && !s.planDraft)) return out;
+  const sched = planSchedule(s), done = Math.min(s.doneDays || 0, sched.length);
+  const left = sched.slice(done).reduce((a, d) => a + d.count, 0);
+  if (left <= 0) return out;
+  const from = done && bookDoneToday(s) ? shiftDay(TODAY, 1) : TODAY;
+  const avail = readingDaysFrom(dayISO(from), new Date(s.planBy + 'T00:00:00'), rest);
+  if (avail < 1) return out; // the date has passed: keep the daily amount, the finish date moves
+  const R = Math.min(left, avail);
+  const base = Math.floor(left / R), rem = left - base * R;
+  const counts = [...sched.slice(0, done).map(d => d.count), ...Array.from({ length: R }, (_, i) => base + (i < rem ? 1 : 0))];
+  const pd = s.planDays && s.planDays.ver === (s.planVer || 0) ? s.planDays : {};
+  return { ...out, days: done + R, ppd: Math.ceil(left / R), planDays: { ver: s.planVer || 0, counts, skipped: (pd.skipped || []).filter(i => i < done) }, ...(hasPlan(s) ? reanchor(s) : {}) };
+}
+// When the plan finishes as it stands (its last reading day)
+function finishOf(s) {
+  const rest = restDaysOf(s), left = Math.max(1, (s.days || 1) - (s.doneDays || 0));
+  const restToday = rest.length < 7 && rest.includes(TODAY.getDay());
+  const start = ((s.doneDays || 0) && bookDoneToday(s)) || restToday ? 1 : 0;
+  return addReadingDays(TODAY, left - 1 + start, rest);
+}
+
 // { days, from, to, pages, upTo } or null. days: plan days behind. from–to: the pages to read today to be
 // back on track (the missed days plus today's), pages: how many that is.
+// Behind: missed reading days are owed. Once only today's own reading is left, the plan is on track again.
 function behindOf(s) {
+  const o = owedOf(s);
+  return o && !(o.ownDay && (s.doneDays || 0) === o.upTo) ? o : null;
+}
+// Plan days owed by the end of today (missed days, then today's own reading once today has been touched)
+function owedOf(s) {
   if (!hasPlan(s) || s.paused || s.finishedAt) return null;
   const a = s.planAnchor || (s.planStartDate ? { date: s.planStartDate, done: 0 } : null); // plans from before anchors
   if (!a || !a.date) return null;
@@ -334,13 +377,13 @@ function behindOf(s) {
   const rest = restDaysOf(s);
   const todayReads = !new Set(rest).has(TODAY.getDay()) || rest.length >= 7;
   const due = a.done + readingDaysFrom(a.date, shiftDay(TODAY, -1), rest);
-  const pendingToday = todayReads && !bookDoneToday(s) ? 1 : 0;
+  const pendingToday = todayReads && !touchedToday(s) ? 1 : 0;
   const days = Math.min(N - done, Math.max(0, due + (todayReads ? 1 : 0) - done - pendingToday));
   if (!days) return null;
   const sched = planSchedule(s);
   const upTo = Math.min(N - 1, done + days - 1 + pendingToday);
   let pages = 0; for (let i = done; i <= upTo; i++) pages += sched[i].count;
-  return { days, from: sched[done].from, to: sched[upTo].to, pages, upTo };
+  return { days, from: sched[done].from, to: sched[upTo].to, pages, upTo, ownDay: todayReads }; // ownDay: day upTo is today's own reading
 }
 
 // ── Streak strip ──────────────────────────────────────────────
@@ -353,11 +396,11 @@ function StreakWeek({ ctx, compact, style = {} }) {
   return (
     <div style={{ padding: compact ? 0 : 16, borderRadius: 'var(--card-radius)', border: compact ? 'none' : '1px solid var(--line)', ...style }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Icon name="flame" size={20} style={{ color: 'var(--sage)' }} />
-          <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 17, color: 'var(--ink)', letterSpacing: -0.2 }}>{n}-day streak</span>
+          <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 17, color: 'var(--ink)', letterSpacing: -0.2 }}>{n ? `${n}-day streak` : 'Start a streak'}</span>
         </div>
-        <span style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: todayDone ? 'var(--sage)' : 'var(--ink-2)', fontWeight: todayDone ? 600 : 400 }}>{todayDone ? 'Today done' : 'Read today to keep it'}</span>
+        <span style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: todayDone ? 'var(--sage)' : 'var(--ink-2)', fontWeight: todayDone ? 600 : 400 }}>{todayDone ? 'Today done' : n ? 'Read today to keep it' : 'Read today to start'}</span>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6 }}>
         {days.map((d, i) => {
@@ -374,8 +417,17 @@ function StreakWeek({ ctx, compact, style = {} }) {
                 {/* more than one book read that day: their covers, stacked on the corner */}
                 {read.length > 1 && (
                   <div style={{ position: 'absolute', left: 25, top: 25, display: 'flex' }}>
-                    {read.slice(0, 2).map((e, k) => <MiniCover key={e.id} entry={e} size={13} style={{ marginLeft: k ? -6 : 0, boxShadow: '0 0 0 1.5px var(--cream)' }} />)}
-                    {read.length > 2 && <span style={{ marginLeft: -4, height: 13, minWidth: 13, padding: '0 2px', boxSizing: 'border-box', borderRadius: 999, background: 'var(--ink)', color: 'var(--cream)', boxShadow: '0 0 0 1.5px var(--cream)', fontFamily: 'var(--font-ui)', fontSize: 7.5, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+{read.length - 2}</span>}
+                    {read.slice(0, 2).map((e, k) => (
+                      <div key={e.id} style={{ position: 'relative', marginLeft: k ? -6 : 0 }}>
+                        <MiniCover entry={e} size={13} style={{ boxShadow: '0 0 0 1.5px var(--cream)' }} />
+                        {/* three or more books: the second cover carries a "+" for the rest */}
+                        {k === 1 && read.length > 2 && (
+                          <span aria-label={`${read.length} books`} style={{ position: 'absolute', inset: 0, borderRadius: 999, background: 'rgba(20,20,20,.62)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <Icon name="plus" size={9} weight="bold" />
+                          </span>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
@@ -468,23 +520,6 @@ function PdfPage({ doc, n, width, onSize, textLayer, onText }) {
     <div style={{ position: 'relative' }}>
       <canvas ref={ref} style={{ display: 'block', background: '#fff' }} />
       <div ref={tl} className="textLayer" onPointerDown={press} />
-    </div>
-  );
-}
-
-const SAMPLE_PARA = 'In my younger and more vulnerable years my father gave me some advice that I\u2019ve been turning over in my mind ever since. \u201cWhenever you feel like criticizing any one,\u201d he told me, \u201cjust remember that all the people in this world haven\u2019t had the advantages that you\u2019ve had.\u201d He didn\u2019t say any more, but we\u2019ve always been unusually communicative in a reserved way, and I understood that he meant a great deal more than that.';
-const SAMPLE_CH = [1, 23, 46, 69, 93, 117, 141, 165, 191];
-
-function SamplePage({ n, width }) {
-  const ch = SAMPLE_CH.indexOf(n);
-  const fs = width / 26;
-  return (
-    <div style={{ width, aspectRatio: '1 / 1.45', background: '#fff', color: '#1a1a1a', boxSizing: 'border-box', padding: `${width * 0.1}px ${width * 0.09}px`, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      {ch >= 0 && <div style={{ fontFamily: 'Newsreader, Georgia, serif', fontSize: fs * 1.9, textAlign: 'center', margin: `${fs * 2}px 0 ${fs * 1.6}px` }}>{['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'][ch]}</div>}
-      <div style={{ flex: 1, overflow: 'hidden', fontFamily: 'Newsreader, Georgia, serif', fontSize: fs, lineHeight: 1.5, textAlign: 'justify', hyphens: 'auto' }}>
-        {[0, 1, 2].map(k => <p key={k} style={{ margin: 0, textIndent: k || ch < 0 ? fs * 1.4 : 0 }}>{SAMPLE_PARA}</p>)}
-      </div>
-      <div style={{ fontFamily: 'Newsreader, Georgia, serif', fontSize: fs * 0.8, textAlign: 'center', color: '#888', marginTop: fs }}>{n}</div>
     </div>
   );
 }
@@ -585,7 +620,7 @@ function PagePicker({ total, initial, locked, onDone, close, variant, docId }) {
     <BottomSheet>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
         <div>
-          <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 22, color: 'var(--ink)', letterSpacing: -0.4 }}>{chap ? 'Mark chapters' : 'Skip pages'}</div>
+          <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 21, color: 'var(--ink)', letterSpacing: -0.4 }}>{chap ? 'Mark chapters' : 'Skip pages'}</div>
           <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginTop: 2 }}>{chap ? 'Tap the first page of each chapter.' : 'Tap pages to be skipped.'}</div>
         </div>
         <span style={{ flexShrink: 0, padding: '4px 10px', borderRadius: 999, background: chap && off.size ? 'var(--sage)' : 'var(--fill)', fontFamily: 'var(--font-ui)', fontSize: 12, fontWeight: 600, color: chap && off.size ? '#fff' : 'var(--ink)' }}>{chap ? `${off.size} chapter${off.size === 1 ? '' : 's'}` : `${off.size} skipped`}</span>
@@ -610,20 +645,5 @@ function PagePicker({ total, initial, locked, onDone, close, variant, docId }) {
   );
 }
 
-// First page of the open PDF as the book's cover
-function PdfCover({ w, radius = 8, style = {} }) {
-  const [doc, setDoc] = React.useState(() => PdfStore.doc);
-  React.useEffect(() => {
-    const un = PdfStore.subscribe(setDoc);
-    if (!PdfStore.doc) PdfStore.restore().then(d => d && setDoc(d)).catch(() => {});
-    return un;
-  }, []);
-  return (
-    <div style={{ width: w, height: w * 1.5, borderRadius: radius, overflow: 'hidden', background: '#fff', flexShrink: 0, display: 'flex', alignItems: 'center', boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.08)', ...style }}>
-      {doc ? <PdfPage doc={doc} n={1} width={w} /> : null}
-    </div>
-  );
-}
-
 Lib.heal();
-Object.assign(window, { behindOf, reanchor, doneTodayCount, startPageOf, PDF_OPTS, chapterCounts, hasPlan, bookDoneToday, booksOn, streakPatch, MiniCover, normTitle, applyImported, planSchedule, readSet, readInRange, todayIsDone, dedupeLibrary, Lib, BOOK_FIELDS, pickBook, clearBook, PAGES_PER_HOUR, SamplePage, SAMPLE_PARA, SAMPLE_CH, PdfCover, PagePicker, parseRanges, compactRanges, readingList, readIdx, ProgressCard, currentBook, bookPage, PdfStore, loadPdfJs, planOf, doneSet, streakCount, markTodayDone, dayISO, StreakWeek, PdfPage });
+Object.assign(window, { withRestDays, finishOf, behindOf, owedOf, touchedToday, reanchor, doneTodayCount, startPageOf, PDF_OPTS, chapterCounts, hasPlan, bookDoneToday, booksOn, streakPatch, MiniCover, normTitle, applyImported, planSchedule, readSet, readInRange, todayIsDone, Lib, BOOK_FIELDS, pickBook, clearBook, PAGES_PER_HOUR, PagePicker, parseRanges, compactRanges, readingList, readIdx, ProgressCard, currentBook, bookPage, PdfStore, loadPdfJs, planOf, doneSet, streakCount, markTodayDone, dayISO, StreakWeek, PdfPage });

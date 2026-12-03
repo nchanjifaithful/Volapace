@@ -1,32 +1,11 @@
 // screens1.jsx — Add a book (PDF / paper)
 
-function ScanOverlay({ w }) {
-  const bracket = (pos) => (
-    <div style={{ position: 'absolute', width: 22, height: 22, ...pos,
-      borderColor: '#fff', borderStyle: 'solid' }} />
-  );
-  return (
-    <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-      {/* sweeping laser */}
-      <div className="laser" style={{
-        position: 'absolute', left: 0, right: 0, height: 3,
-        background: 'var(--sage)',
-      }}>
-        
-      </div>
-      {/* corner brackets */}
-      {bracket({ top: 8, left: 8, borderWidth: '3px 0 0 3px', borderRadius: '6px 0 0 0' })}
-      {bracket({ top: 8, right: 8, borderWidth: '3px 3px 0 0', borderRadius: '0 6px 0 0' })}
-      {bracket({ bottom: 8, left: 8, borderWidth: '0 0 3px 3px', borderRadius: '0 0 0 6px' })}
-      {bracket({ bottom: 8, right: 8, borderWidth: '0 3px 3px 0', borderRadius: '0 0 6px 0' })}
-    </div>
-  );
-}
-
 // ── Screen 1: Add a book ────────────────────────────────────
-function UploadScreen({ go, startBook, openBook, onClose }) {
+function UploadScreen({ go, startBook, openBook, onClose, onSkip }) {
   const mine = useLib();
-  const recent = [...mine].sort((a, b) => (b.lastOpened || b.addedAt || 0) - (a.lastOpened || a.addedAt || 0));
+  // books that could get a plan: in the library, no plan yet, not finished (most recent first)
+  const recent = mine.filter(e => !e.hidden).map(e => entryBook(e)).filter(b => !b.planned && b.status !== 'completed')
+    .sort((a, b) => (b.entry.lastOpened || b.entry.addedAt || 0) - (a.entry.lastOpened || a.entry.addedAt || 0));
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState('');
 
@@ -45,9 +24,10 @@ function UploadScreen({ go, startBook, openBook, onClose }) {
   return (
     <div style={{ minHeight: '100%', padding: 'calc(var(--sat) + 12px) 20px calc(var(--sab) + 40px)', boxSizing: 'border-box' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 32 }}>
-        {onClose ? <IconBtn name="arrowLeft" size={40} onClick={onClose} /> : <Brand logo={30} size={26} />}
+        {onClose ? <BackBtn onClick={onClose} /> : <Brand logo={30} size={26} />}
         {onClose ? <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15, color: 'var(--ink)' }}>Add a book</span> : null}
-        {onClose ? <div style={{ width: 40 }} /> : <IconBtn name="user" size={40} onClick={() => go('you')} />}
+        {/* first run: Skip goes on to Today with an empty library (remembered, so the app opens there next time) */}
+        {onClose ? <div style={{ width: 40 }} /> : <TextBtn onClick={onSkip}>Skip</TextBtn>}
       </div>
 
       <h1 style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 34, lineHeight: 1.08, color: 'var(--ink)', margin: '0 0 8px', letterSpacing: -0.8 }}>What are you<br/>reading next?</h1>
@@ -73,12 +53,9 @@ function UploadScreen({ go, startBook, openBook, onClose }) {
 
       {recent.length > 0 && (
         <div style={{ marginTop: 28 }}>
-          <SectionHead title="On this phone" action={`${recent.length} book${recent.length === 1 ? '' : 's'}`} onAction={() => go('library')} />
+          <SectionHead title="No plan yet" action={recent.length > 4 ? 'See all' : null} onAction={() => go('library')} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {recent.slice(0, 4).map(e => {
-              const b = entryBook(e);
-              return <ProgressCard key={e.id} book={b} page={b.page} total={b.pages} onClick={() => openBook(e)} />;
-            })}
+            {recent.slice(0, 4).map(b => <ProgressCard key={b.id} book={b} page={b.page} total={b.pages} onClick={() => openBook(b.entry, 0, 'pace')} />)}
           </div>
         </div>
       )}
@@ -111,7 +88,7 @@ function ScanScreen({ back, startBook }) {
   return (
     <div style={{ minHeight: '100%', padding: 'calc(var(--sat) + 8px) 20px calc(var(--sab) + 40px)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-        <IconBtn name="arrowLeft" size={40} onClick={back} />
+        <BackBtn onClick={back} />
         <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15, color: 'var(--ink)' }}>Paper book</span>
         <div style={{ width: 40 }} />
       </div>
@@ -139,7 +116,7 @@ function ScanScreen({ back, startBook }) {
           <Stepper label={'−'} onClick={() => setPages(p => Math.max(0, p - 1))} />
           <input inputMode="numeric" value={pages || ''} placeholder="0" onChange={e => setPages(Math.min(9999, Math.max(0, parseInt(e.target.value.replace(/\D/g, '') || '0'))))}
             style={{ width: 64, textAlign: 'center', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 19, color: 'var(--ink)', background: 'var(--fill)', border: '1px solid var(--line)', borderRadius: 12, height: 44, outline: 'none' }} />
-          <Stepper label="+" onClick={() => setPages(p => p + 1)} />
+          <Stepper label="+" onClick={() => setPages(p => Math.min(9999, p + 1))} />
         </div>
       </Card>
 

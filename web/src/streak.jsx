@@ -1,8 +1,8 @@
-// The three numbers on the card: books, pages and reading time (minutes first, then hours)
-const statTriplet = (s) => { const t = timeParts(s.secs); return [[s.books, 'books read'], [s.pages.toLocaleString(), 'pages read'], [t.n, t.unit === 'reading' ? 'spent reading' : `${t.unit} read`]]; };
 // streak.jsx — lifetime stats + shareable streak card (DOM preview + canvas PNG export)
 // Load after reader.jsx.
 
+// The three numbers on the card: books, pages and reading time (minutes first, then hours)
+const statTriplet = (s) => { const t = timeParts(s.secs); return [[s.books, 'books read'], [s.pages.toLocaleString(), 'pages read'], [t.n, t.unit === 'reading' ? 'spent reading' : `${t.unit} read`]]; };
 
 const CARD_THEMES = {
   red:   { label: 'Red',   bg: '#D90429', fg: '#FFFFFF', sub: 'rgba(255,255,255,0.78)', off: 'rgba(255,255,255,0.18)', check: '#D90429', line: 'rgba(255,255,255,0.22)' },
@@ -19,37 +19,48 @@ function weekDays(ctx) {
 function readingNow(ctx) {
   const list = Lib.visible().map(e => entryBook(e, ctx)).filter(b => b.status === 'active')
     .sort((a, b) => (b.id === ctx.bookId) - (a.id === ctx.bookId) || ((b.entry.lastOpened || 0) - (a.entry.lastOpened || 0)))
-    .map(b => ({ book: b, page: Math.max(1, b.page), total: b.pages || 1, pct: b.planPct, covered: covered(b.snap, b.page, b.pages) }));
+    .map(b => ({ book: b, page: Math.max(1, (b.snap && b.snap.page) || 1), total: b.pages || 1, covered: covered(b.snap, b.page, b.pages) }));
   if (list.length) return list;
   const c = currentBook(ctx);
-  return [{ book: c.book, page: Math.max(1, c.page), total: c.total, pct: Math.round((c.page / Math.max(1, c.total)) * 100), covered: covered(ctx, c.page, c.total) }];
+  return [{ book: c.book, page: Math.max(1, ctx.page || 1), total: c.total, covered: covered(ctx, c.page, c.total) }];
 }
 // pages covered: the pages marked read (PDFs); for paper books, the page you've reached
 function covered(s, page, total) { const n = ((s && s.readPages) || []).length; return Math.min(total || n, n || Math.max(0, page || 0)); }
 
 // ── Card layout, in card units (320 × 400). The DOM preview and the 1080 × 1350 export both use it,
-// so the image you share looks exactly like the preview. The books are the centre of the card:
-// a row of covers, each with its progress. ──
+// so the image you share looks exactly like the preview. The books are the centre of the card: a row of
+// covers, each with its pages read on a badge and its title underneath (two lines).
+// Top to bottom: header 20–42 · streak 44–108 · 8 · days 116–156 · 12 · rule 168 · 14 · label 182–194 ·
+// 12 · covers 206–296 · 6 · titles 302–328 · 16 · stats 344–378 · 22 (the same as the sides).
+// Four covers fill the row exactly: 4 × 60 + 3 × 12 = 320 − 2 × 22.
 const CARD = {
-  pad: 22, num: { top: 44, size: 64 }, week: { top: 126, dot: 24, label: 154 }, rule: 180, label: 194,
-  covers: { top: 216, w: 58, h: 87, gap: 14, max: 4 }, title: 311, pct: 325,
-  one: { titleTop: 224, pageTop: 270, pctTop: 286 },
-  stats: { num: 352, label: 373 },
+  pad: 22, num: { top: 44, size: 64 }, week: { top: 116, dot: 24, label: 144 }, rule: 168, label: 182,
+  covers: { top: 206, w: 60, h: 90, gap: 12, max: 4 }, title: 302, titleLh: 13, titleW: 68,
+  one: { titleTop: 214, pageTop: 258 },
+  stats: { num: 344, label: 366 },
+  badge: { h: 14, inset: 3, size: 8.5, padX: 4 }, // the pages-read badge at the foot of a cover
 };
 // which covers fit on the row: up to 4; with more books, 3 covers and a "+N" tile
 const coverSlots = (books) => books.length > CARD.covers.max ? { show: books.slice(0, CARD.covers.max - 1), more: books.length - (CARD.covers.max - 1) } : { show: books, more: 0 };
 
 // ── DOM preview ──
-function StreakCardView({ ctx, theme }) {
+// Pages read, as a small white badge at the foot of a cover ("436/1200")
+function CoverBadge({ x, top, b }) {
+  const B = CARD.badge, C = CARD.covers;
+  return (
+    <div style={{ position: 'absolute', left: x + B.inset, top: top + C.h - B.inset - B.h, maxWidth: C.w - 2 * B.inset, height: B.h, padding: `0 ${B.padX}px`, boxSizing: 'border-box', borderRadius: 999,
+      background: 'rgba(255,255,255,0.94)', color: '#141414', fontSize: B.size, fontWeight: 600, lineHeight: `${B.h}px`, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.covered}/{b.total}</div>
+  );
+}
+// The reader's name on the card, top right, level with "day / reading streak" (its second line)
+const CARD_NAME = { top: 82, lh: 17, size: 14, maxW: 130 };
+const cardName = (account) => ((account && account.name) || '').trim();
+
+function StreakCardView({ ctx, theme, account }) {
   const t = CARD_THEMES[theme], s = lifetimeStats(ctx), wk = weekDays(ctx);
   const books = readingNow(ctx), c = books[0];
   const dot = t.accent || t.fg, P = CARD.pad, C = CARD.covers;
   const abs = (top, extra = {}) => ({ position: 'absolute', top, left: P, ...extra });
-  const bar = (top, width, pct, h = 3) => (
-    <div style={abs(top, { left: undefined, width, height: h, borderRadius: 999, background: t.off, overflow: 'hidden', position: 'absolute' })}>
-      <div style={{ width: pct + '%', height: '100%', background: dot, borderRadius: 999 }} />
-    </div>
-  );
   const { show, more } = coverSlots(books);
   return (
     <div data-om-raster="true" style={{ position: 'relative', width: 320, height: 400, borderRadius: 22, background: t.bg, color: t.fg, fontFamily: 'var(--font-ui)', overflow: 'hidden' }}>
@@ -61,6 +72,7 @@ function StreakCardView({ ctx, theme }) {
         <span style={{ fontWeight: 600, fontSize: CARD.num.size, lineHeight: `${CARD.num.size}px`, letterSpacing: -3 }}>{s.streak}</span>
         <span style={{ fontSize: 14, lineHeight: '17px', paddingBottom: 9, color: t.sub }}>day<br />reading streak</span>
       </div>
+      {cardName(account) && <div style={{ position: 'absolute', top: CARD_NAME.top, right: P, maxWidth: CARD_NAME.maxW, fontWeight: 600, fontSize: CARD_NAME.size, lineHeight: `${CARD_NAME.lh}px`, textAlign: 'right', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cardName(account)}</div>}
       <div style={abs(CARD.week.top, { right: P, display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)' })}>
         {wk.map((d, i) => (
           <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
@@ -76,17 +88,17 @@ function StreakCardView({ ctx, theme }) {
 
       {books.length === 1 ? <>
         <BookCover book={c.book} w={C.w} radius={6} style={{ ...abs(C.top), width: C.w, height: C.h, boxShadow: 'none' }} />
+        <CoverBadge x={P} top={C.top} b={c} />
         <div style={abs(CARD.one.titleTop, { left: P + C.w + 12, right: P, fontWeight: 600, fontSize: 15, lineHeight: '18px', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' })}>{c.book.title}</div>
         <div style={abs(CARD.one.pageTop, { left: P + C.w + 12, fontSize: 10.5, lineHeight: '12px', color: t.sub })}>Page {c.page} of {c.total}</div>
-        <div style={abs(CARD.one.pctTop, { left: P + C.w + 12, fontSize: 10.5, lineHeight: '12px', color: t.sub })}>{c.covered} of {c.total} pages covered</div>
       </> : <>
         {show.map((b, i) => {
           const x = P + i * (C.w + C.gap);
           return (
             <React.Fragment key={b.book.id}>
               <BookCover book={b.book} w={C.w} radius={6} style={{ position: 'absolute', top: C.top, left: x, width: C.w, height: C.h, boxShadow: 'none' }} />
-              <div style={{ position: 'absolute', top: CARD.title, left: x, width: C.w + 10, fontWeight: 600, fontSize: 10.5, lineHeight: '13px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.book.title}</div>
-              <div style={{ position: 'absolute', top: CARD.pct, left: x, width: C.w + 6, fontSize: 9.5, lineHeight: '12px', color: t.sub, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{b.covered}/{b.total} pages</div>
+              <CoverBadge x={x} top={C.top} b={b} />
+              <div style={{ position: 'absolute', top: CARD.title, left: x, width: CARD.titleW, fontWeight: 600, fontSize: 10.5, lineHeight: `${CARD.titleLh}px`, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>{b.book.title}</div>
             </React.Fragment>
           );
         })}
@@ -147,7 +159,7 @@ function wrapText(g, text, x, y, maxW, lh, maxLines = 2) {
 }
 function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 
-async function drawStreakCard(ctx, theme) {
+async function drawStreakCard(ctx, theme, account) {
   await document.fonts.ready;
   const t = CARD_THEMES[theme], s = lifetimeStats(ctx), wk = weekDays(ctx);
   const books = readingNow(ctx), c = books[0];
@@ -160,14 +172,20 @@ async function drawStreakCard(ctx, theme) {
     g.font = `${weight} ${size * K}px ${UI}`; g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle';
     g.fillText(str, x, (top + lh / 2) * K + size * K * 0.06); g.textAlign = 'left';
   };
-  const bar = (x, top, w, h, pct) => {
-    rrect(g, x, top * K, w, h * K, (h / 2) * K); g.fillStyle = t.off; g.fill();
-    if (pct > 0) { rrect(g, x, top * K, Math.max(h * K, w * pct / 100), h * K, (h / 2) * K); g.fillStyle = dot; g.fill(); }
-  };
   const cover = async (book, x, top) => {
     const cw = C.w * K, ch = C.h * K;
     const img = await coverCanvas(book, Math.round(cw), Math.round(ch));
     g.save(); rrect(g, x, top * K, cw, ch, 6 * K); g.clip(); g.drawImage(img, x, top * K, cw, ch); g.restore();
+  };
+  // the pages-read badge at the foot of a cover (same place and size as CoverBadge)
+  const badge = (b, x, top) => {
+    const B = CARD.badge, maxW = (C.w - 2 * B.inset) * K;
+    g.font = `600 ${B.size * K}px ${UI}`; let s = `${b.covered}/${b.total}`;
+    let w = Math.min(maxW, g.measureText(s).width + 2 * B.padX * K);
+    while (g.measureText(s).width + 2 * B.padX * K > maxW && s.length > 1) s = s.slice(0, -1);
+    const bx = x + B.inset * K, by = (top + C.h - B.inset - B.h) * K;
+    rrect(g, bx, by, w, B.h * K, (B.h / 2) * K); g.fillStyle = 'rgba(255,255,255,0.94)'; g.fill();
+    g.fillStyle = '#141414'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(s, bx + B.padX * K, by + (B.h / 2) * K + B.size * K * 0.06);
   };
   g.fillStyle = t.bg; g.fillRect(0, 0, W, H);
 
@@ -186,6 +204,13 @@ async function drawStreakCard(ctx, theme) {
   text(num, P, N.top, N.size, N.size, t.fg, 600); ls(0);
   text('day', P + nw + 10 * K, N.top + N.size - 9 - 34, 14, 17, t.sub);
   text('reading streak', P + nw + 10 * K, N.top + N.size - 9 - 17, 14, 17, t.sub);
+  // the reader's name, top right (shortened with … like the preview)
+  const name = cardName(account);
+  if (name) {
+    g.font = `600 ${CARD_NAME.size * K}px ${UI}`; let nm = name;
+    if (g.measureText(nm).width > CARD_NAME.maxW * K) { while (nm.length > 1 && g.measureText(nm + '…').width > CARD_NAME.maxW * K) nm = nm.slice(0, -1); nm = nm.trimEnd() + '…'; }
+    text(nm, W - P, CARD_NAME.top, CARD_NAME.size, CARD_NAME.lh, t.fg, 600, 'right');
+  }
 
   // week
   const colW = (W - 2 * P) / 7, d0 = CARD.week.dot;
@@ -202,22 +227,30 @@ async function drawStreakCard(ctx, theme) {
 
   // the books
   if (books.length === 1) {
-    await cover(c.book, P, C.top);
+    await cover(c.book, P, C.top); badge(c, P, C.top);
     const tx = P + (C.w + 12) * K, tw = W - P - tx;
     g.font = `600 ${15 * K}px ${UI}`; g.fillStyle = t.fg; g.textBaseline = 'middle';
     wrapText(g, c.book.title, tx, (CARD.one.titleTop + 9) * K + 15 * K * 0.06, tw, 18 * K, 2);
     text(`Page ${c.page} of ${c.total}`, tx, CARD.one.pageTop, 10.5, 12, t.sub);
-    text(`${c.covered} of ${c.total} pages covered`, tx, CARD.one.pctTop, 10.5, 12, t.sub);
   } else {
     const { show, more } = coverSlots(books);
     for (let i = 0; i < show.length; i++) {
       const b = show[i], x = P + i * (C.w + C.gap) * K;
-      await cover(b.book, x, C.top);
+      await cover(b.book, x, C.top); badge(b, x, C.top);
       g.font = `600 ${10.5 * K}px ${UI}`; g.fillStyle = t.fg; g.textBaseline = 'middle';
-      let ttl = b.book.title; const tw = (C.w + 10) * K;
-      if (g.measureText(ttl).width > tw) { while (ttl.length > 1 && g.measureText(ttl + '…').width > tw) ttl = ttl.slice(0, -1); ttl += '…'; }
-      g.fillText(ttl, x, (CARD.title + 6.5) * K + 10.5 * K * 0.06);
-      text(`${b.covered}/${b.total} pages`, x, CARD.pct, 9.5, 12, t.sub);
+      // the title on up to two lines, like the preview (a word too long for a line is cut with …)
+      const tw = CARD.titleW * K, words = b.book.title.split(/\s+/), lines = [];
+      let line = '';
+      const fit = (s) => { if (g.measureText(s).width <= tw) return s; while (s.length > 1 && g.measureText(s + '…').width > tw) s = s.slice(0, -1); return s + '…'; };
+      for (let w = 0; w < words.length && lines.length < 2; w++) {
+        const test = line ? line + ' ' + words[w] : words[w];
+        if (g.measureText(test).width <= tw) { line = test; continue; }
+        if (!line) { lines.push(fit(words[w])); continue; }
+        lines.push(line); line = words[w];
+        if (lines.length === 2) { lines[1] = fit(lines[1] + (w < words.length ? ' ' + words.slice(w).join(' ') : '')); line = ''; }
+      }
+      if (line && lines.length < 2) lines.push(fit(line));
+      lines.slice(0, 2).forEach((l, k) => g.fillText(l, x, (CARD.title + CARD.titleLh * k + CARD.titleLh / 2) * K + 10.5 * K * 0.06));
 
     }
     if (more > 0) {
@@ -239,18 +272,26 @@ async function drawStreakCard(ctx, theme) {
 const cardBlob = (cv) => new Promise(res => cv.toBlob(res, 'image/png'));
 
 // ── Streak screen ──
-function StreakScreen({ ctx, onBack }) {
+function StreakScreen({ ctx, update, onBack, account }) {
+  // the preview fills the width (inside the page edges), kept short enough for the rest of the screen
+  const rootRef = React.useRef(null);
+  const [vp, setVp] = React.useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
+  React.useLayoutEffect(() => {
+    const on = () => { const el = rootRef.current; setVp({ w: el ? el.clientWidth : window.innerWidth, h: el ? el.clientHeight : window.innerHeight }); };
+    on(); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on);
+  }, []);
+  const scale = Math.max(0.8, Math.min((Math.min(vp.w, 520) - 40) / 320, (vp.h - 360) / 400));
   const [theme, setTheme] = React.useState(ctx.cardTheme || 'red');
   const [busy, setBusy] = React.useState('');
   const [note, setNote] = React.useState('');
   const s = lifetimeStats(ctx);
-  const pick = (k) => setTheme(k);
+  const pick = (k) => { setTheme(k); update && update({ cardTheme: k }); };
   const flash = (m) => { setNote(m); setTimeout(() => setNote(''), 2200); };
 
   const save = async () => {
     setBusy('save');
     try {
-      const blob = await cardBlob(await drawStreakCard(ctx, theme));
+      const blob = await cardBlob(await drawStreakCard(ctx, theme, account));
       const ok = await Platform.saveFile(`volapace-streak-${s.streak}.png`, 'image/png', await blobToB64(blob));
       if (ok) flash('Image saved');
     } catch (e) { flash('Couldn’t create the image'); }
@@ -259,24 +300,24 @@ function StreakScreen({ ctx, onBack }) {
   const share = async () => {
     setBusy('share');
     try {
-      const blob = await cardBlob(await drawStreakCard(ctx, theme));
+      const blob = await cardBlob(await drawStreakCard(ctx, theme, account));
       await Platform.shareFile(`volapace-streak-${s.streak}.png`, 'image/png', await blobToB64(blob), `${s.streak}-day reading streak on Volapace`);
     } catch (e) { flash('Couldn’t create the image'); }
     setBusy('');
   };
 
   return (
-    <div style={{ minHeight: '100%', padding: 'calc(var(--sat) + 8px) 20px calc(var(--sab) + 20px)', boxSizing: 'border-box', position: 'relative', display: 'flex', flexDirection: 'column' }}>
+    <div ref={rootRef} style={{ minHeight: '100%', padding: 'calc(var(--sat) + 8px) 20px calc(var(--sab) + 20px)', boxSizing: 'border-box', position: 'relative', display: 'flex', flexDirection: 'column' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
-        <IconBtn name="arrowLeft" size={40} onClick={onBack} />
+        <BackBtn onClick={onBack} />
         <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 16, color: 'var(--ink)' }}>Your streak</span>
         <div style={{ width: 40 }} />
       </div>
 
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingBottom: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
-        <div key={theme} style={{ animation: 'pop .3s cubic-bezier(.2,1.1,.4,1)', boxShadow: 'var(--shadow-float)', borderRadius: 22 }}>
-          <StreakCardView ctx={ctx} theme={theme} />
+        <div key={theme} style={{ width: 320 * scale, height: 400 * scale, animation: 'pop .3s cubic-bezier(.2,1.1,.4,1)', borderRadius: 22 * scale }}>
+          <div style={{ transform: `scale(${scale})`, transformOrigin: '0 0' }}><StreakCardView ctx={ctx} theme={theme} account={account} /></div>
         </div>
       </div>
 
@@ -289,7 +330,7 @@ function StreakScreen({ ctx, onBack }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <div style={{ padding: 14, borderRadius: 16, background: 'var(--fill)' }}>
-          <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 22, color: 'var(--ink)', letterSpacing: -0.5 }}>{s.longest} days</div>
+          <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 22, color: 'var(--ink)', letterSpacing: -0.5 }}>{plural(s.longest, 'day')}</div>
           <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>Longest streak</div>
         </div>
         <div style={{ padding: 14, borderRadius: 16, background: 'var(--fill)' }}>
@@ -302,8 +343,8 @@ function StreakScreen({ ctx, onBack }) {
 
       {/* actions within thumb reach */}
       <div style={{ display: 'flex', gap: 10, marginTop: 'auto', paddingTop: 12 }}>
-        <Button variant="soft" icon="upload" style={{ flex: 1 }} onClick={save} disabled={!!busy}>{busy === 'save' ? 'Saving\u2026' : 'Save image'}</Button>
-        <Button icon="share" style={{ flex: 1 }} onClick={share} disabled={!!busy}>{busy === 'share' ? 'Preparing\u2026' : 'Share'}</Button>
+        <Button variant="soft" icon="upload" style={{ flex: 1, padding: '0 12px', whiteSpace: 'nowrap' }} onClick={save} disabled={!!busy}>{busy === 'save' ? 'Saving\u2026' : 'Save image'}</Button>
+        <Button icon="share" style={{ flex: 1, padding: '0 12px', whiteSpace: 'nowrap' }} onClick={share} disabled={!!busy}>{busy === 'share' ? 'Preparing\u2026' : 'Share'}</Button>
       </div>
 
       {note && <div style={{ position: 'absolute', left: '50%', bottom: 'calc(var(--sab) + 84px)', transform: 'translateX(-50%)', padding: '10px 16px', borderRadius: 999, background: 'var(--ink)', color: 'var(--cream)', fontFamily: 'var(--font-ui)', fontSize: 13.5, fontWeight: 500, whiteSpace: 'nowrap', animation: 'fadeUp .25s' }}>{note}</div>}

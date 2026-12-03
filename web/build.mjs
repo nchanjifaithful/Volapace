@@ -13,7 +13,7 @@ const dev = process.argv.includes('--dev');
 
 // Load order matters: the files share globals (the prototype's script-tag model).
 const ORDER = [
-  'platform', 'theme', 'logo', 'library-data', 'screens1', 'screens2', 'screens3', 'screens4', 'screens5',
+  'platform', 'theme', 'logo', 'library-data', 'screens1', 'screens2', 'plan-views', 'screens3', 'screens4', 'screens5',
   'reader', 'reader-view', 'notes', 'stats', 'streak', 'onboarding', 'shell', 'app',
 ];
 
@@ -22,7 +22,9 @@ mkdirSync(join(out, 'vendor'), { recursive: true });
 mkdirSync(join(out, 'fonts'), { recursive: true });
 
 let js = '"use strict";\n';
-for (const name of ORDER) {
+// dev builds add test books for the browser preview (open ?seed); they never reach the APK
+const FILES = dev ? [...ORDER.slice(0, -1), 'dev-seed', 'app'] : ORDER;
+for (const name of FILES) {
   const src = readFileSync(join(here, 'src', name + '.jsx'), 'utf8');
   const r = await transform(src, { loader: 'jsx', jsx: 'transform', target: 'chrome90', sourcefile: name + '.jsx', minify: !dev });
   js += `// ── ${name}.jsx\n${r.code}\n`;

@@ -26,7 +26,6 @@ const Platform = (() => {
   });
   const tx = async (mode, fn) => { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('files', mode); const q = fn(t.objectStore('files')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); };
   const devFiles = () => tx('readonly', s => s.getAll());
-  const blobUrls = {};
   const hashBuf = async (buf) => { const h = await crypto.subtle.digest('SHA-1', buf); return 'h' + [...new Uint8Array(h)].slice(0, 10).map(b => b.toString(16).padStart(2, '0')).join(''); };
   const download = (name, blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
   const b64ToBlob = (b64, mime) => { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: mime }); };
@@ -42,11 +41,6 @@ const Platform = (() => {
       return (await devFiles()).map(f => ({ id: f.id, name: f.name, size: f.buf.byteLength, mtime: f.added, pages: f.pages, title: f.title, cover: f.cover || null, added: f.added }));
     },
     rescan() { if (N) N.rescan(); },
-    folderLabel() { return N ? N.folderLabel() : 'Browser storage'; },
-    pdfUrl(id) {
-      if (N) return '/pdf/' + encodeURIComponent(id);
-      return blobUrls[id] || null;
-    },
     async pdfSource(id) {
       if (N) return { url: '/pdf/' + encodeURIComponent(id) };
       const f = await tx('readonly', s => s.get(id));
@@ -59,6 +53,7 @@ const Platform = (() => {
       if (N) return call((id) => N.pickPdf(id));
       return new Promise((res) => {
         const input = document.createElement('input'); input.type = 'file'; input.accept = 'application/pdf,.pdf';
+        input.oncancel = () => res(null);
         input.onchange = async () => {
           const file = input.files[0]; if (!file) return res(null);
           const buf = await file.arrayBuffer(); const id = await hashBuf(buf);
@@ -93,6 +88,7 @@ const Platform = (() => {
       if (N && N.pickText) return call((id) => N.pickText(id));
       return new Promise((res) => {
         const input = document.createElement('input'); input.type = 'file'; input.accept = '.csv,.json,text/csv,application/json,text/plain';
+        input.oncancel = () => res(null);
         input.onchange = async () => { const f = input.files[0]; if (!f) return res(null); res({ name: f.name, text: await f.text() }); };
         input.click();
       });
@@ -105,7 +101,9 @@ const Platform = (() => {
       if (N) return call((id) => N.confirm(id, title, message, ok || 'OK'));
       return Promise.resolve(window.confirm(message ? title + '\n\n' + message : title));
     },
-    toast(msg) { if (N) N.toast(msg); },
+    // A short message at the bottom of the app (the app's own bar; Android's toast before the UI is up).
+    // opts: { icon, action: { label, fn } }
+    toast(msg, opts) { if (window.__vpToast) window.__vpToast(msg, opts); else if (N) N.toast(msg); },
     // While the reader is open, Android's own selection menu is hidden; the reader draws its own bar.
     setSelectionTools(on) { if (N && N.setSelectionTools) N.setSelectionTools(!!on); },
     shareText(text) {
@@ -127,6 +125,7 @@ const Platform = (() => {
       if (N) return call((id) => N.pickImage(id)).then(r => (r && r.data) || null);
       return new Promise((res) => {
         const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*';
+        input.oncancel = () => res(null);
         input.onchange = () => {
           const f = input.files[0]; if (!f) return res(null);
           const img = new Image(); img.onload = () => {

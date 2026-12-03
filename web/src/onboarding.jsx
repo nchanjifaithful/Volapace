@@ -28,7 +28,7 @@ const INTRO = [
 ];
 
 function IntroArt({ k }) {
-  const card = { background: 'var(--surface)', borderRadius: 20, border: '1px solid var(--line)' };
+  const card = { background: 'var(--surface)', borderRadius: 'var(--card-radius)', border: '1px solid var(--line)' };
   if (k === 'plan') return <div style={{ animation: 'floaty 4s ease-in-out infinite' }}><VolapaceLogo size={150} /></div>;
   if (k === 'pace') return (
     <div style={{ width: 260, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -66,7 +66,7 @@ function IntroScreen({ onDone }) {
       style={{ minHeight: '100%', display: 'flex', flexDirection: 'column', padding: 'calc(var(--sat) + 12px) 20px calc(var(--sab) + 28px)', boxSizing: 'border-box', touchAction: 'pan-y', background: 'var(--cream)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 40 }}>
         <Brand logo={30} size={26} />
-        {!last && <button onClick={onDone} style={{ background: 'none', border: 'none', color: 'var(--ink-2)', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 15, cursor: 'pointer', padding: 8 }}>Skip</button>}
+        {!last && <TextBtn onClick={onDone}>Skip</TextBtn>}
       </div>
       <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', animation: 'introIn .4s cubic-bezier(.2,.8,.2,1) both' }}>
         <div style={{ display: 'flex', justifyContent: 'center', minHeight: 230, alignItems: 'center', marginBottom: 32 }}><IntroArt k={s.k} /></div>
@@ -94,14 +94,14 @@ function HelloScreen({ account = {}, onDone, onBack }) {
   return (
     <div style={{ minHeight: '100%', padding: 'calc(var(--sat) + 16px) 20px calc(var(--sab) + 28px)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }}>
       <ScreenTop back={onBack} step="About you" title="Nice to meet you" sub="Volapace keeps this on your phone. It just makes the app feel like yours."
-        right={<button onClick={() => onDone({})} style={{ background: 'none', border: 'none', color: 'var(--ink-2)', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 15, cursor: 'pointer', padding: 8 }}>Skip</button>} />
+        right={<TextBtn onClick={() => onDone({})}>Skip</TextBtn>} />
       <label style={{ display: 'block', padding: '10px 14px', borderRadius: 14, background: 'var(--fill)', border: '1px solid var(--line)', marginBottom: 24 }}>
         <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)' }}>What should we call you?</div>
         <input value={name} onChange={e => setName(e.target.value)} placeholder="Your name" autoComplete="given-name" autoCapitalize="words" onKeyDown={e => e.key === 'Enter' && e.target.blur()}
           style={{ width: '100%', border: 'none', outline: 'none', background: 'transparent', padding: '4px 0 0', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 17, color: 'var(--ink)' }} />
       </label>
       <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15, color: 'var(--ink)', margin: '0 4px 10px', letterSpacing: -0.2 }}>What kind of reader are you?</div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: SP.tile, marginBottom: 20 }}>
         {READER_TYPES.map(t => {
           const on = type === t.k;
           return (
@@ -157,19 +157,14 @@ function RestDaysPicker({ value, onChange }) {
   const key = (v) => { const s = restOf(v); return s.length === 0 ? 'none' : s.length === 2 ? 'both' : s[0] === 6 ? 'sat' : 'sun'; };
   const cur = key(value);
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, padding: 4, borderRadius: 16, background: 'var(--fill)', border: '1px solid var(--line)' }}>
-      {opts.map(([k, l, v]) => (
-        <button key={k} onClick={() => onChange(v)} style={{ height: 40, borderRadius: 12, border: 'none', cursor: 'pointer', fontFamily: 'var(--font-ui)', fontWeight: cur === k ? 700 : 500, fontSize: 13,
-          background: cur === k ? 'var(--ink)' : 'transparent', color: cur === k ? 'var(--cream)' : 'var(--ink-2)', transition: 'all .15s' }}>{l}</button>
-      ))}
-    </div>
+    <Segmented value={cur} onChange={k => onChange(opts.find(o => o[0] === k)[2])} options={opts.map(([k, l]) => [k, l])} />
   );
 }
 
 function ScreenTop({ back, step, title, sub, right }) {
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><button onClick={back} aria-label="Back" style={backBtn}><Icon name="arrowLeft" size={20} /></button>{right}</div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><BackBtn onClick={back} />{right}</div>
       <div style={{ marginTop: 16, marginBottom: 20 }}>
         {step && <Eyebrow style={{ marginBottom: 4 }}>{step}</Eyebrow>}
         <h1 style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 30, color: 'var(--ink)', margin: 0, lineHeight: 1.1, letterSpacing: -0.6 }}>{title}</h1>
@@ -208,28 +203,28 @@ function RemindersScreen({ ctx, update, go, back, onboarding }) {
   const n = notifyOf(ctx), q = quietOf(ctx);
   const set = (k, v) => update({ notify: { ...n, [k]: v } });
   const setQ = (patch) => update({ quiet: { ...q, ...patch } });
-  const hasPlan = !!ctx.days;
+  const planned = hasPlan(ctx);
   const rest = restDaysOf(ctx);
   return (
     <div style={{ minHeight: '100%', padding: 'calc(var(--sat) + 16px) 20px calc(var(--sab) + 36px)', boxSizing: 'border-box' }}>
       <ScreenTop back={back} step={onboarding ? 'Step 3 of 4' : null} title={onboarding ? 'Stay on track' : 'Reminders'} sub={onboarding ? 'A daily nudge and your days off. More reminder options are in Profile.' : 'Gentle nudges, at times that suit you.'}
-        right={onboarding ? <button onClick={() => go('summary')} style={{ background: 'none', border: 'none', color: 'var(--ink-2)', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 15, cursor: 'pointer', padding: 8 }}>Skip</button> : null} />
+        right={onboarding ? <TextBtn onClick={() => go('summary')}>Skip</TextBtn> : null} />
 
       <Group title="Daily reminder">
         <Row icon="bell" title="Remind me to read" sub={n.on ? `Every day at ${fmt12(n.time)}` : 'Off'} control={<Toggle on={n.on} onChange={v => set('on', v)} />} last={!n.on}>
         </Row>
         {n.on && <div style={{ padding: '0 16px 14px' }}><TimeField value={n.time} onChange={v => set('time', v)} /></div>}
-        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)', padding: '0 16px 14px', marginTop: n.on ? -4 : 0 }}>Skipped automatically on days you've already read.</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)', padding: '0 16px 14px', marginTop: n.on ? -4 : 0 }}>Skipped automatically on days you&rsquo;ve already read.</div>
       </Group>
 
       {!onboarding && <>
       <Group title="Streak rescue">
-        <Row icon="flame" title="Save my streak" sub={n.rescue ? `Extra nudge at ${fmt12(n.rescueTime)} if I haven't read yet` : 'Off'} control={<Toggle on={n.rescue} onChange={v => set('rescue', v)} />} last={!n.rescue} />
+        <Row icon="flame" title="Save my streak" sub={n.rescue ? `Extra nudge at ${fmt12(n.rescueTime)} if I haven\u2019t read yet` : 'Off'} control={<Toggle on={n.rescue} onChange={v => set('rescue', v)} />} last={!n.rescue} />
         {n.rescue && <div style={{ padding: '0 16px 14px' }}><TimeField value={n.rescueTime} onChange={v => set('rescueTime', v)} /></div>}
       </Group>
 
       <Group title="Quiet hours">
-        <Row icon="moon" title="Don't disturb me" sub={q.on ? `${fmt12(q.from)} – ${fmt12(q.to)}` : 'Off'} control={<Toggle on={q.on} onChange={v => setQ({ on: v })} />} last={!q.on} />
+        <Row icon="moon" title={'Don\u2019t disturb me'} sub={q.on ? `${fmt12(q.from)} – ${fmt12(q.to)}` : 'Off'} control={<Toggle on={q.on} onChange={v => setQ({ on: v })} />} last={!q.on} />
         {q.on && (
           <div style={{ padding: '4px 16px 16px' }}>
             <QuietSlider from={q.from} to={q.to} onChange={(f, t) => setQ({ from: f, to: t })} />
@@ -250,11 +245,12 @@ function RemindersScreen({ ctx, update, go, back, onboarding }) {
       </Group>
       </>}
 
-      {(hasPlan || onboarding) && (
+      {(planned || onboarding) && (
         <Group title="Rest days">
           <div style={{ padding: 16 }}>
             <div style={{ fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', marginBottom: 12, lineHeight: 1.4 }}>No reading is planned on rest days. Use them to catch up, or just take the day off.</div>
-            <RestDaysPicker value={rest} onChange={v => update({ restDays: v })} />
+            <RestDaysPicker value={rest} onChange={v => update(withRestDays(ctx, v))} />
+            {ctx.days > 0 && <RestEffect ctx={ctx} />}
           </div>
         </Group>
       )}
@@ -265,160 +261,204 @@ function RemindersScreen({ ctx, update, go, back, onboarding }) {
   );
 }
 
-// ── Summary: everything about the plan, before it starts ──
+// What the rest days mean for the plan: the same finish date with more pages a day, or the same pages a
+// day with a later finish date.
+function RestEffect({ ctx }) {
+  const time = ctx.goalType === 'time', by = ctx.planBy && ctx.goalType !== 'chapters';
+  const ppd = Math.max(1, ctx.ppd || 1), fin = finishOf(ctx);
+  const daily = time ? `${ctx.minutes || 20} min a day` : `${plural(ppd, 'page')} a day`;
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 12, padding: '10px 12px', borderRadius: 14, background: 'var(--fill)' }}>
+      <Icon name="target" size={16} style={{ color: 'var(--sage)', flexShrink: 0, marginTop: 1 }} />
+      <span style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.4 }}>
+        {by ? <>You still finish by <b style={{ color: 'var(--ink)', fontWeight: 600 }}>{fmtDate(fin)}</b>, reading <b style={{ color: 'var(--ink)', fontWeight: 600 }}>{daily}</b>.</>
+          : <>You keep reading <b style={{ color: 'var(--ink)', fontWeight: 600 }}>{daily}</b> and finish on <b style={{ color: 'var(--ink)', fontWeight: 600 }}>{fmtDate(fin)}</b>.</>}
+      </span>
+    </div>
+  );
+}
+
+// ── Summary (Step 4 of 4): the whole plan on one screen, before it starts ──
 function SummaryScreen({ ctx, update, go, back }) {
   const plan = planOf(ctx);
   const cur = currentBook(ctx);
   const rest = restDaysOf(ctx);
-  const n = notifyOf(ctx), q = quietOf(ctx);
-  const finish = addReadingDays(TODAY, Math.max(0, plan.days - 1), rest);
+  const n = notifyOf(ctx);
+  const chs = useChapters();
   const sched = planSchedule(ctx);
-  const dayDate = (i) => i === 0 ? TODAY : addReadingDays(TODAY, i, rest);
-  const isTime = plan.goalType === 'time';
-  const stat = (v, l) => (
-    <div style={{ padding: '14px 14px', borderRadius: 16, background: 'var(--fill)' }}>
-      <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 20, color: 'var(--ink)', letterSpacing: -0.5, lineHeight: 1.1 }}>{v}</div>
-      <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)', marginTop: 4 }}>{l}</div>
-    </div>
-  );
-  const line = (icon, t, v, last) => (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderBottom: last ? 'none' : '1px solid var(--line)' }}>
-      <Icon name={icon} size={18} style={{ color: 'var(--ink-2)' }} />
-      <span style={{ flex: 1, fontFamily: 'var(--font-ui)', fontSize: 14.5, color: 'var(--ink-2)' }}>{t}</span>
-      <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 14.5, color: 'var(--ink)', textAlign: 'right' }}>{v}</span>
-    </div>
-  );
+  const dates = planDates(ctx, sched);
+  const finish = dates[dates.length - 1] || TODAY;
+  const isTime = plan.goalType === 'time', byCh = plan.goalType === 'chapters' && chs.length > 0;
   const start = () => { update({ planDraft: false, draftPrev: undefined, planStartDate: dayISO(TODAY), planAnchor: { date: dayISO(TODAY), done: 0 } }); go('welcome'); };
-  const firstRead = plan.list[plan.start] || 1, lastRead = plan.list[plan.list.length - 1] || plan.pages;
+  // the first six calendar days: reading days carry what to read, rest days are marked
+  const byDay = new Map(dates.map((d, i) => [dayISO(d), i]));
+  const strip = Array.from({ length: 6 }, (_, k) => {
+    const d = shiftDay(TODAY, k), i = byDay.has(dayISO(d)) ? byDay.get(dayISO(d)) : -1;
+    return { d, i, rest: i < 0 && rest.includes(d.getDay()) && d <= finish, after: i < 0 && d > finish };
+  });
+  const finishShown = strip.some(s => s.i === sched.length - 1);
+  const dayLabel = (s) => isTime ? `${plan.minutes} min` : byCh ? chShort(s.from, s.to, chs) : s.from === s.to ? `p. ${s.from}` : `p. ${s.from}–${s.to}`;
+  const perDay = isTime ? `${plan.minutes} min a day` : byCh ? `${plural(ctx.chPerDay || 1, 'chapter')} a day` : `${plan.ppd} a day`;
+  const row = (icon, label, value, onClick, last) => {
+    const Tag = onClick ? 'button' : 'div';
+    return (
+      <Tag onClick={onClick} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', border: 'none', borderBottom: last ? 'none' : '1px solid var(--line)', background: 'transparent', cursor: onClick ? 'pointer' : 'default', textAlign: 'left', fontFamily: 'var(--font-ui)', boxSizing: 'border-box' }}>
+        <Icon name={icon} size={18} style={{ color: 'var(--ink-2)', flexShrink: 0 }} />
+        <span style={{ flex: 1, fontSize: 14, color: 'var(--ink-2)' }}>{label}</span>
+        <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)', textAlign: 'right' }}>{value}</span>
+        {onClick ? <Icon name="chevronRight" size={16} style={{ color: 'var(--ink-3)', flexShrink: 0 }} /> : <span style={{ width: 16, flexShrink: 0 }} />}
+      </Tag>
+    );
+  };
   return (
-    <div style={{ minHeight: '100%', padding: 'calc(var(--sat) + 16px) 20px calc(var(--sab) + 36px)', boxSizing: 'border-box' }}>
-      <ScreenTop back={back} step="Step 4 of 4" title="Your reading plan" sub="Here's everything at a glance. You can change any of it later." />
+    <div style={{ minHeight: '100%', display: 'flex', flexDirection: 'column', padding: 'calc(var(--sat) + 16px) 20px calc(var(--sab) + 24px)', boxSizing: 'border-box' }}>
+      <ScreenTop back={back} step="Step 4 of 4" title="Your reading plan" />
 
-      <div style={{ display: 'flex', gap: 16, alignItems: 'center', padding: 16, borderRadius: 'var(--card-radius)', background: 'var(--sage)', color: '#fff', marginBottom: 12 }}>
-        <BookCover book={cur.book} w={70} radius={8} style={{ boxShadow: 'none' }} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, opacity: 0.85 }}>{ctx.mode || 'Custom'} pace &middot; {ctx.hasPdf ? 'PDF' : 'Paper book'}</div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 20, letterSpacing: -0.4, lineHeight: 1.15, marginTop: 4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{plan.title}</div>
-          {ctx.author && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, opacity: 0.85, marginTop: 2 }}>{ctx.author}</div>}
+      {/* the book */}
+      <div style={{ display: 'flex', gap: 14, alignItems: 'center', padding: '14px 16px', borderRadius: 'var(--card-radius)', background: 'var(--sage)', color: '#fff', marginBottom: SP.section }}>
+        <BookCover book={cur.book} w={44} radius={6} style={{ boxShadow: 'none' }} />
+        <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-ui)' }}>
+          <div style={{ fontSize: 13, fontWeight: 500, opacity: 0.85 }}>{ctx.mode || 'Custom'} pace &middot; {ctx.hasPdf ? 'PDF' : 'Paper book'}</div>
+          <div style={{ fontWeight: 600, fontSize: 20, letterSpacing: -0.4, lineHeight: 1.15, marginTop: 2, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>{plan.title}</div>
+          <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}>{plural(plan.reading, 'page')}</div>
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
-        {stat(isTime ? `${plan.minutes} min` : `${plan.ppd} pages`, isTime ? `a day (~${plan.ppd} pages)` : 'a day')}
-        {stat(`${plan.days} days`, 'of reading')}
-        {stat(fmtDate(TODAY).replace(/^\w+, /, ''), 'Starts today')}
-        {stat(fmtDate(finish).replace(/^\w+, /, ''), `Finishes ${WDAYS[finish.getDay()]}`)}
+      {/* the first days, as a strip */}
+      <SectionHead title="Your plan" action={plural(plan.days, 'reading day')} />
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 6 }}>
+        {strip.map((s, k) => {
+          const today = k === 0 && s.i === 0, fin = s.i === sched.length - 1 && !today;
+          return (
+            <div key={k} style={{ height: 78, borderRadius: 14, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, fontFamily: 'var(--font-ui)',
+              background: today ? 'var(--sage)' : s.i >= 0 ? 'var(--fill)' : 'transparent',
+              border: fin ? '1.5px solid var(--ink)' : s.rest ? '1.5px dashed var(--dash)' : '1.5px solid transparent', opacity: s.after ? 0.4 : 1 }}>
+              <span style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', color: today ? 'rgba(255,255,255,0.85)' : 'var(--ink-3)' }}>{WDAYS[s.d.getDay()]}</span>
+              <span style={{ fontSize: 18, fontWeight: 600, color: today ? '#fff' : s.i >= 0 ? 'var(--ink)' : 'var(--ink-3)', fontVariantNumeric: 'tabular-nums' }}>{s.d.getDate()}</span>
+              <span style={{ fontSize: 11, fontWeight: 600, color: today ? 'rgba(255,255,255,0.85)' : 'var(--ink-2)', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', padding: '0 2px' }}>{s.i >= 0 ? dayLabel(sched[s.i]) : s.rest ? 'Rest' : ''}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, marginBottom: SP.section, fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-3)' }}>
+        <span>Starts today</span><span>{finishShown ? 'Finish' : `Finishes ${fmtDate(finish)}`}</span>
       </div>
 
-      <Group>
-        {line('pages', 'Reading pages', `${plan.reading} (p. ${firstRead}–${lastRead})`)}
-        {plan.skipped > 0 && line('close', 'Skipped pages', plan.skipped)}
-        {line('calendar', 'Rest days', REST_LABEL(rest).replace(' free', ''))}
-        {line('bell', 'Daily reminder', n.on ? fmt12(n.time) : 'Off', true)}
-      </Group>
-
-      <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15, color: 'var(--ink)', margin: '6px 4px 10px', letterSpacing: -0.2 }}>Your first week</div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 20 }}>
-        {sched.slice(0, 7).map((d, i) => (
-          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderRadius: 14, background: i === 0 ? 'var(--sage-soft)' : 'var(--fill)', border: i === 0 ? '1px solid var(--sage-ring)' : '1px solid transparent' }}>
-            <span style={{ width: 52, fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13, color: i === 0 ? 'var(--sage-deep)' : 'var(--ink)' }}>{i === 0 ? 'Today' : `${WDAYS[dayDate(i).getDay()]} ${dayDate(i).getDate()}`}</span>
-            <span style={{ flex: 1, fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)' }}>Day {i + 1} &middot; p. {d.from}&ndash;{d.to}</span>
-            <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13, color: 'var(--ink)' }}>{d.count} page{d.count === 1 ? '' : 's'}</span>
-          </div>
-        ))}
+      {/* what it's made of; tap to change */}
+      <div style={{ borderRadius: 'var(--card-radius)', border: '1px solid var(--line)', background: 'var(--surface)', overflow: 'hidden' }}>
+        {row(isTime ? 'clock' : 'pages', isTime ? 'Reading time' : byCh ? 'Reading' : 'Reading pages', perDay, () => go('pace'))}
+        {row('calendar', 'Rest days', rest.length ? REST_LABEL(rest).replace(' free', '') : 'None', () => go('reminders'))}
+        {row('bell', 'Daily reminder', n.on ? fmt12(n.time) : 'Off', () => go('reminders'))}
+        {row('flag', 'Done', fmtDate(finish), null, true)}
       </div>
 
+      <div style={{ flex: 1, minHeight: 20 }} />
+      <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)', textAlign: 'center', marginBottom: 10 }}>You can change any of this later.</div>
       <Button full variant="accent" icon="check" onClick={start}>Start my reading journey</Button>
-      <button onClick={() => go('pace')} style={{ width: '100%', marginTop: 10, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 14, color: 'var(--ink-2)', padding: 8 }}>Change pace</button>
+      <TextBtn onClick={() => go('pace')} style={{ width: '100%', marginTop: 6 }}>Change pace</TextBtn>
     </div>
   );
 }
-
-// ── Welcome: the plan comes together, then the journey begins ──
-// One screen, mostly picture: the book, its first week as a strip of days, three numbers, and Start.
+// ── Plan ready: the plan comes together, then the journey begins ──
+// Short plans show the whole calendar with each day's amount; long ones show the first week and four
+// milestones along the way. The cards rise in one after another, then confetti.
 function WelcomeScreen({ ctx, go, hostRef }) {
   const plan = planOf(ctx);
   const cur = currentBook(ctx);
-  const rest = restDaysOf(ctx);
-  const finish = addReadingDays(TODAY, Math.max(0, plan.days - 1), rest);
+  const chs = useChapters();
+  const sched = planSchedule(ctx);
+  const { cells, dates, first, last } = planDays(ctx, sched);
+  const unit = planUnit(ctx, chs);
+  const finish = last || TODAY;
   const [stage, setStage] = React.useState(0);
   React.useEffect(() => {
-    const t = [setTimeout(() => setStage(1), 200), setTimeout(() => setStage(2), 650), setTimeout(() => setStage(3), 1300)];
+    const t = [setTimeout(() => setStage(1), 150), setTimeout(() => setStage(2), 550), setTimeout(() => setStage(3), 1100)];
     return () => t.forEach(clearTimeout);
   }, []);
   React.useEffect(() => { if (stage === 3 && hostRef && hostRef.current) fireConfetti(hostRef.current); }, [stage]);
   const begin = () => go(ctx.hasPdf ? 'reader' : 'book');
-  const isTime = plan.goalType === 'time';
-  // the next 7 calendar days: reading days carry their pages, rest days are marked as rest
-  const off = new Set(rest.length >= 7 ? [] : rest);
-  let di = 0;
-  const week = Array.from({ length: 7 }, (_, k) => {
-    const d = shiftDay(TODAY, k);
-    if (k > 0 && off.has(d.getDay())) return { d, rest: true };
-    const day = plan.sched[di]; di++;
-    return { d, day: day || null };
-  });
-  const maxC = Math.max(1, ...week.map(w => (w.day ? w.day.count : 0)));
-  const show = (n, extra = {}) => ({ opacity: stage >= n ? 1 : 0, transform: stage >= n ? 'none' : 'translateY(14px)', transition: 'all .5s cubic-bezier(.2,.8,.2,1)', ...extra });
-  const tile = (v, l) => (
-    <div style={{ flex: 1, padding: '12px 10px', borderRadius: 16, border: '1px solid var(--line)', textAlign: 'center' }}>
-      <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 19, color: 'var(--ink)', letterSpacing: -0.4, whiteSpace: 'nowrap' }}>{v}</div>
+  const show = (n) => ({ opacity: stage >= n ? 1 : 0, transform: stage >= n ? 'none' : 'translateY(12px)', transition: 'all .5s cubic-bezier(.2,.8,.2,1)' });
+  const weeks = first ? Math.ceil((((first.getDay() + 6) % 7) + cells.length) / 7) : 1;
+  const long = weeks > 5;
+  const span = first ? Math.round((finish - first) / 864e5) + 1 : 1;
+  const W = ['One', 'Two', 'Three', 'Four', 'Five'];
+  const headline = span % 7 === 0 && span / 7 <= 5 ? `${W[span / 7 - 1]} week${span === 7 ? '' : 's'} to the finish line` : `${plural(plan.days, 'day')} to the finish line`;
+  const d0 = sched[0] || { from: 1, to: 1, count: 1 };
+  const isTime = unit.kind === 'time', byCh = unit.kind === 'chapters';
+  const chTotal = byCh ? chs.filter(c => c.page >= (plan.list[0] || 1) && c.page <= (plan.list[plan.list.length - 1] || plan.pages)).length : 0;
+  const todayAmount = isTime ? `${plan.minutes} minutes` : byCh ? plural(ctx.chPerDay || 1, 'chapter') : plural(d0.count, 'page');
+  const todayRange = isTime ? `p. ${d0.from}–${d0.to}` : byCh ? chShort(d0.from, d0.to, chs) : `p. ${d0.from}–${d0.to}`;
+  const stat = (v, l, k) => (
+    <div key={k} style={{ textAlign: 'center', borderLeft: k ? '1px solid var(--line)' : 'none', padding: '2px 4px' }}>
+      <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 19, color: 'var(--ink)', letterSpacing: -0.4, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{v}</div>
       <div style={{ fontFamily: 'var(--font-ui)', fontSize: 11.5, color: 'var(--ink-2)', marginTop: 2 }}>{l}</div>
     </div>
   );
+  const firstWeek = cells.slice(0, 7);
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', padding: 'calc(var(--sat) + 12px) 20px calc(var(--sab) + 24px)', boxSizing: 'border-box', background: 'var(--cream)', overflow: 'hidden' }}>
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', padding: 'calc(var(--sat) + 12px) 20px calc(var(--sab) + 20px)', boxSizing: 'border-box', background: 'var(--cream)', overflowY: 'auto' }}>
       <div style={{ display: 'flex', justifyContent: 'center', minHeight: 40, alignItems: 'center', ...show(1) }}><Brand logo={28} size={24} /></div>
 
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 14 }}>
-        {/* the book */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: 16, borderRadius: 'var(--card-radius)', background: 'var(--sage)', color: '#fff', ...show(1) }}>
-          <BookCover book={cur.book} w={78} radius={8} style={{ boxShadow: 'none', transform: stage >= 1 ? 'none' : 'scale(0.8)', transition: 'transform .6s cubic-bezier(.2,1.2,.3,1)' }} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 24, padding: '0 10px', borderRadius: 999, background: 'rgba(255,255,255,0.18)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 12 }}><Icon name="flame" size={14} /> Day 1 of {plan.days}</span>
-            <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 20, letterSpacing: -0.4, lineHeight: 1.15, marginTop: 8, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{plan.title}</div>
-            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, opacity: 0.85, marginTop: 4 }}>{isTime ? `${plan.minutes} min today` : `Today: p. ${plan.from}–${plan.to}`}</div>
-          </div>
-        </div>
+      <div style={{ marginTop: 14, marginBottom: 14, ...show(1) }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 12.5, color: 'var(--sage)' }}><Icon name="flame" size={14} />Day 1 of {plan.days}</div>
+        <h1 style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 30, lineHeight: 1.1, letterSpacing: -0.6, color: 'var(--ink)', margin: '4px 0 0' }}>Your plan starts today</h1>
+      </div>
 
-        {/* the first week */}
-        <div style={{ padding: '14px 12px 12px', borderRadius: 'var(--card-radius)', border: '1px solid var(--line)', ...show(2) }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: '0 4px', marginBottom: 12 }}>
-            <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 14.5, color: 'var(--ink)' }}>Your first week</span>
-            <span style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-3)' }}>{isTime ? 'minutes' : 'pages'} a day</span>
+      {/* the book, and today's reading */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: 14, borderRadius: 'var(--card-radius)', background: 'var(--sage)', color: '#fff', marginBottom: 12, ...show(1) }}>
+        <BookCover book={cur.book} w={long ? 92 : 76} radius={8} style={{ boxShadow: 'none', flexShrink: 0 }} />
+        <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-ui)' }}>
+          <div style={{ fontSize: 12.5, fontWeight: 500, opacity: 0.85 }}>{ctx.hasPdf ? 'PDF' : 'Paper book'}</div>
+          <div style={{ fontWeight: 600, fontSize: 19, letterSpacing: -0.3, lineHeight: 1.15, marginTop: 2, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>{plan.title}</div>
+          <div style={{ marginTop: 10, padding: '8px 12px', borderRadius: 12, background: 'var(--surface)', color: 'var(--ink-2)', fontSize: 13.5, fontWeight: 500, lineHeight: 1.35 }}>
+            Today: <b style={{ fontSize: 16, fontWeight: 600, color: 'var(--ink)' }}>{todayAmount}</b> ({todayRange})
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6, alignItems: 'end' }}>
-            {week.map((w, k) => {
-              const h = w.day ? 28 + (isTime ? 40 : (w.day.count / maxC) * 40) : 28;
-              return (
-                <div key={k} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-                  <div style={{ width: '100%', height: stage >= 2 ? h : 0, borderRadius: 10, boxSizing: 'border-box', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: 6, overflow: 'hidden',
-                    background: k === 0 ? 'var(--sage)' : w.rest ? 'transparent' : 'var(--fill-2)', border: w.rest ? '1.5px dashed var(--line)' : 'none',
-                    color: k === 0 ? '#fff' : 'var(--ink)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 11, fontVariantNumeric: 'tabular-nums',
-                    transition: `height .45s cubic-bezier(.2,.9,.3,1.15) ${k * 0.06}s` }}>
-                    {w.rest ? <Icon name="moon" size={12} style={{ color: 'var(--ink-3)' }} /> : w.day ? (isTime ? plan.minutes : w.day.count) : ''}
-                  </div>
-                  <span style={{ fontFamily: 'var(--font-ui)', fontSize: 11, fontWeight: k === 0 ? 700 : 500, color: k === 0 ? 'var(--sage)' : 'var(--ink-3)' }}>{k === 0 ? 'Today' : WDAYS[w.d.getDay()].slice(0, 2)}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: 8, ...show(2) }}>
-          {tile(plan.reading, 'pages')}
-          {tile(plan.days, 'reading days')}
-          {tile(`${MONTHS[finish.getMonth()]} ${finish.getDate()}`, 'finish line')}
         </div>
       </div>
 
-      <div style={{ ...show(3), paddingTop: 14 }}>
-        <h1 style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 26, lineHeight: 1.1, letterSpacing: -0.6, color: 'var(--ink)', margin: '0 0 14px', textAlign: 'center' }}>Your plan starts today</h1>
+      {/* the plan */}
+      <div style={{ padding: 14, borderRadius: 'var(--card-radius)', border: '1px solid var(--line)', background: 'var(--surface)', ...show(2) }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 12, fontFamily: 'var(--font-ui)' }}>
+          <span style={{ fontWeight: 600, fontSize: 15, color: 'var(--ink)' }}>{headline}</span>
+          {first && <span style={{ fontSize: 12.5, color: 'var(--ink-2)', whiteSpace: 'nowrap' }}>{shortRange(first, finish)}</span>}
+        </div>
+        {!long ? <>
+          <PlanCalendar cells={cells} unit={unit} sched={sched} h={44} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 10, fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-3)' }}>
+            <span>{unit.per}</span><span>Finish {fmtDate(finish)}</span>
+          </div>
+        </> : <>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8, fontFamily: 'var(--font-ui)' }}>
+            <span style={{ fontWeight: 600, fontSize: 13.5, color: 'var(--ink)' }}>First week</span>
+            <span style={{ fontSize: 12, color: 'var(--ink-2)' }}>{isTime ? `${plan.minutes} min a day` : byCh ? `${plural(ctx.chPerDay || 1, 'chapter')} a day` : `${plural(plan.ppd, 'page')} a day`}</span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 5 }}>
+            {firstWeek.map((c, k) => (
+              <div key={k}>
+                <CalCell c={c} h={50} label={c.i >= 0 ? unit.day(sched[c.i]) : ''} />
+                <div style={{ textAlign: 'center', marginTop: 4, fontFamily: 'var(--font-ui)', fontSize: 10.5, fontWeight: k === 0 ? 600 : 500, color: k === 0 ? 'var(--sage)' : 'var(--ink-3)' }}>{k === 0 ? 'Today' : WDAYS[c.date.getDay()].slice(0, 2)}</div>
+              </div>
+            ))}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', margin: '16px 0 6px', fontFamily: 'var(--font-ui)' }}>
+            <span style={{ fontWeight: 600, fontSize: 13.5, color: 'var(--ink)' }}>The road ahead</span>
+            <span style={{ fontSize: 12, color: 'var(--ink-2)' }}>Every {plural(Math.max(1, Math.round(plan.days / 4)), 'day')}</span>
+          </div>
+          <PlanMilestones sched={sched} dates={dates} />
+        </>}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+          {[[byCh ? chTotal : plan.reading, byCh ? (chTotal === 1 ? 'chapter' : 'chapters') : (plan.reading === 1 ? 'page' : 'pages')],
+            [plan.days, plan.days === 1 ? 'reading day' : 'reading days'],
+            [`${MONTHS[finish.getMonth()]} ${finish.getDate()}`, 'finish line']].map(([v, l], k) => stat(v, l, k))}
+        </div>
+      </div>
+
+      <div style={{ flex: 1, minHeight: 16 }} />
+      <div style={show(3)}>
         <Button full icon="arrowRight" disabled={stage < 3} onClick={begin}>{ctx.hasPdf ? 'Read Day 1' : 'Open my plan'}</Button>
-        <button onClick={() => go('today')} style={{ width: '100%', marginTop: 4, background: 'none', border: 'none', color: 'var(--ink-2)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 14.5, cursor: 'pointer', padding: 10 }}>Go to Home</button>
+        <TextBtn onClick={() => go('today')} style={{ width: '100%', marginTop: 6 }}>Go to Today</TextBtn>
       </div>
     </div>
   );
 }
-
-Object.assign(window, { HelloScreen, READER_TYPES, AppSplash, IntroScreen, RemindersScreen, SummaryScreen, WelcomeScreen, QuietSlider, RestDaysPicker, ScreenTop, Group, Row });
+Object.assign(window, { RestEffect, HelloScreen, READER_TYPES, AppSplash, IntroScreen, RemindersScreen, SummaryScreen, WelcomeScreen, QuietSlider, RestDaysPicker, ScreenTop, Group, Row });

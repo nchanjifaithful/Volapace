@@ -11,7 +11,7 @@ function BottomSheet({ children }) {
     }}>
       <div style={{
         background: 'var(--surface)', borderRadius: '28px 28px 0 0', padding: '10px 20px calc(var(--sab) + 28px)', maxHeight: 'calc(100vh - var(--sat) - 20px)', overflowY: 'auto', boxSizing: 'border-box',
-        boxShadow: '0 -12px 40px rgba(0,0,0,0.22)', border: '1px solid var(--line)', borderBottom: 'none',
+        border: '1px solid var(--line)', borderBottom: 'none',
       }}>
         <div style={{ width: 38, height: 5, borderRadius: 999, background: 'var(--dash)', margin: '0 auto 16px' }} />
         {children}
@@ -23,9 +23,9 @@ function BottomSheet({ children }) {
 // ════════════════════════════════════════════════════════════
 // TAB 3 — LIBRARY
 // ════════════════════════════════════════════════════════════
-const LIB_FILTERS = [['all', 'All'], ['active', 'Reading'], ['completed', 'Finished'], ['paused', 'Paused'], ['unscheduled', 'Saved']];
+const LIB_FILTERS = [['all', 'All'], ['fav', 'Favorites'], ['active', 'Reading'], ['completed', 'Finished'], ['paused', 'Paused'], ['unscheduled', 'Saved']];
 // Library order: [key, menu label, short label, compare]. Ties fall back to the title.
-const readOf = (b) => b.status === 'completed' ? 1 : (b.pdf ? Math.max((b.snap.readPages || []).length, b.page) : b.page) / Math.max(1, b.pages);
+const readOf = (b) => b.status === 'completed' ? 101 : b.planPct;
 const LIB_SORTS = [
   ['recent', 'Recently opened', 'Recent', (a, b) => Math.max(b.entry.lastOpened || 0, b.entry.addedAt || 0) - Math.max(a.entry.lastOpened || 0, a.entry.addedAt || 0)],
   ['added', 'Date added', 'Added', (a, b) => (b.entry.addedAt || 0) - (a.entry.addedAt || 0)],
@@ -75,7 +75,7 @@ function useHold(onHold, ms = 450) {
 }
 
 function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, closeModal, sel, setSel }) {
-  const [filter, setFilter] = React.useState('all');
+  const [filter, setFilter] = React.useState(() => { const f = window.__vpLibFilter; window.__vpLibFilter = null; return f || 'all'; }); // Today's rows can open it on a filter
   const [view, setView] = React.useState('grid');
   const [openId, setOpenId] = React.useState(null);
   const [q, setQ] = React.useState('');
@@ -86,7 +86,7 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
   const setSort = (v) => { setSortRaw(v); try { localStorage.setItem('vp_libsort', v); } catch (e) {} };
   const [sortMenu, setSortMenu] = React.useState(false);
   const sorter = LIB_SORTS.find(s => s[0] === sort) || LIB_SORTS[0];
-  const shown = React.useMemo(() => ALL.filter(b => (filter === 'all' || b.status === filter) && (!needle || b.title.toLowerCase().includes(needle) || (b.author || '').toLowerCase().includes(needle)))
+  const shown = React.useMemo(() => ALL.filter(b => (filter === 'all' || (filter === 'fav' ? b.fav : b.status === filter)) && (!needle || b.title.toLowerCase().includes(needle) || (b.author || '').toLowerCase().includes(needle)))
     .sort((a, b) => sorter[3](a, b) || a.title.localeCompare(b.title)), [ALL, filter, needle, sort]);
   const finished = ALL.filter(b => b.status === 'completed').length;
   const remove = (b) => openModal(<RemoveBookSheet entry={b.entry} close={closeModal} onRemoved={() => { closeModal(); if (b.id === ctx.bookId) forget && forget(); }} />);
@@ -99,9 +99,11 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
   const startSel = (id) => { setOpenId(null); setSel(id ? [id] : []); };
   const open = (b) => (selecting ? toggle(b.id) : openBook(b.entry));
   const picked = ALL.filter(b => selSet.has(b.id));
+  const allShown = shown.length > 0 && shown.every(b => selSet.has(b.id));
   const canPause = picked.filter(b => b.status === 'active' && b.planned);
   const canResume = picked.filter(b => b.status === 'paused');
   const canFinish = picked.filter(b => b.status !== 'completed');
+  const allFav = picked.length > 0 && picked.every(b => b.fav); // Favorite adds the stars, or takes them off when every picked book has one
   const [menu, setMenu] = React.useState(false);
   // change a book's own fields: the open book through update(), the others in their library snapshot
   const patchBook = (b, patch) => {
@@ -109,15 +111,20 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
     else { const e = Lib.get(b.id); if (e) Lib.upsert({ id: b.id, snap: { ...(e.snap || {}), ...patch }, ...('finishedAt' in patch ? { finishedAt: patch.finishedAt } : {}) }); }
   };
   const done = (msg) => { setSel(null); Platform.toast(msg); };
-  const pauseSel = () => { canPause.forEach(b => patchBook(b, { paused: true })); done(`${canPause.length} paused`); };
-  const resumeSel = () => { canResume.forEach(b => patchBook(b, { paused: false, ...reanchor(b.snap || {}) })); done(`${canResume.length} resumed`); };
+  const pauseSel = () => { canPause.forEach(b => patchBook(b, { paused: true })); done(`${plural(canPause.length, 'book')} paused`); };
+  const resumeSel = () => { canResume.forEach(b => patchBook(b, { paused: false, ...reanchor(b.snap || {}) })); done(`${plural(canResume.length, 'book')} resumed`); };
   const finishSel = () => {
     const today = dayISO(TODAY), now = Date.now();
     canFinish.forEach(b => patchBook(b, { finishedAt: now, paused: false }));
     const fin = [...(ctx.finished || [])];
     canFinish.forEach(b => { if (!fin.some(f => f.id === b.id)) fin.push({ id: b.id, title: b.title, pages: b.pages, date: today }); });
     update({ finished: fin });
-    done(`${canFinish.length} marked finished`);
+    done(`${plural(canFinish.length, 'book')} marked finished`);
+  };
+  const favSel = () => {
+    const before = picked.map(b => [b.id, b.fav]), was = allFav, n = before.length; // Undo puts each book back as it was
+    before.forEach(([id]) => setFav(id, !was)); setSel(null);
+    Platform.toast(was ? `${n === 1 ? 'Removed' : `${n} books removed`} from favorites` : `${n === 1 ? 'Added' : `${n} books added`} to favorites`, { icon: was ? 'star' : 'starOn', action: { label: 'Undo', fn: () => before.forEach(([id, f]) => setFav(id, f)) } });
   };
   const removeSel = () => openModal(<RemoveBookSheet entries={picked.map(b => b.entry)} close={closeModal} onRemoved={(ids) => { closeModal(); if (ids.includes(ctx.bookId)) forget && forget(); setSel(null); }} />);
 
@@ -147,7 +154,7 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
           {menu && <>
             <div onClick={() => setMenu(false)} style={{ position: 'fixed', inset: 0, zIndex: 6 }} />
             <div style={{ position: 'absolute', top: 52, right: 0, zIndex: 7, width: 236, padding: '4px 14px', borderRadius: 20, background: 'var(--surface)', border: '1px solid var(--line)', boxShadow: 'var(--shadow-float)', animation: 'pop .18s ease-out', transformOrigin: 'top right' }}>
-              {[['check', 'Select books', 'Pause, finish or remove several', () => { setMenu(false); startSel(null); }],
+              {[['check', 'Select books', 'Favorite, pause, finish or remove', () => { setMenu(false); startSel(null); }],
                 ['bookmark', 'All bookmarks', 'Saved pages across books', () => { setMenu(false); openModal(<AllBookmarksSheet ctx={ctx} close={closeModal} onOpen={(e, p) => { closeModal(); openBook(e, p); }} />); }],
                 ['plus', 'Add a book', 'A PDF or a paper book', () => { setMenu(false); go('upload'); }]].map(([ic, l, sub, fn], i, arr) => (
                 <button key={l} onClick={fn} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', background: 'none', border: 'none', borderBottom: i < arr.length - 1 ? '1px solid var(--line)' : 'none', cursor: 'pointer', textAlign: 'left' }}>
@@ -162,8 +169,8 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
           </>}
         </div>
       )}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', marginBottom: 16 }}>
-        <Icon name="library" size={16} /> {ALL.length} book{ALL.length === 1 ? '' : 's'} on this phone &middot; {finished} finished
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', marginBottom: 16 }}>
+        <Icon name="library" size={16} /> {plural(ALL.length, 'book')} &middot; {finished} finished
       </div>
 
       {ALL.length > 0 && (
@@ -178,21 +185,21 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
       {ALL.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '48px 12px 20px' }}>
           <div style={{ width: 64, height: 64, borderRadius: 999, background: 'var(--fill)', color: 'var(--ink-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}><Icon name="library" size={28} /></div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 17, color: 'var(--ink)' }}>Your shelf is empty</div>
+          <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 17, color: 'var(--ink)' }}>Your library is empty</div>
           <div style={{ fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', marginTop: 6, lineHeight: 1.45 }}>Add a PDF or a paper book. PDFs in your Volapace folder appear here too.</div>
           <div style={{ marginTop: 16 }}><Button icon="plus" onClick={() => go('upload')}>Add a book</Button></div>
         </div>
       ) : <>
       <HScroll gap={8} style={{ marginBottom: 16 }}>
-        {LIB_FILTERS.map(([k, l]) => <Chip key={k} on={filter === k} onClick={() => { setFilter(k); setOpenId(null); }} style={{ scrollSnapAlign: 'start', display: 'inline-flex', alignItems: 'center', gap: 8 }}>{GRID_STATE[k] && <span style={{ width: 8, height: 8, borderRadius: 999, background: GRID_STATE[k].solid, boxShadow: filter === k ? '0 0 0 1.5px var(--cream)' : 'none' }} />}{l}</Chip>)}
+        {LIB_FILTERS.map(([k, l]) => <Chip key={k} on={filter === k} onClick={() => { setFilter(k); setOpenId(null); }} style={{ scrollSnapAlign: 'start', display: 'inline-flex', alignItems: 'center', gap: 6 }}>{k === 'fav' && <Icon name="starOn" size={14} style={{ color: filter === k ? 'var(--cream)' : 'var(--sage)' }} />}{GRID_STATE[k] && <span style={{ width: 8, height: 8, borderRadius: 999, background: GRID_STATE[k].solid, boxShadow: filter === k ? '0 0 0 1.5px var(--cream)' : 'none' }} />}{l}</Chip>)}
       </HScroll>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
         <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 17, color: 'var(--ink)', letterSpacing: -0.2 }}>
           {needle ? 'Results' : filter === 'all' ? 'All books' : label} <span style={{ color: 'var(--ink-3)', fontWeight: 500 }}>{shown.length}</span>
         </span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, position: 'relative' }}>
-        <button onClick={() => setSortMenu(m => !m)} aria-label="Sort books" style={{ height: 40, padding: '0 12px 0 10px', borderRadius: 999, border: '1px solid var(--line)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, position: 'relative' }}>
+        <button onClick={() => setSortMenu(m => !m)} aria-label="Sort books" style={{ height: 40, padding: '0 12px 0 10px', borderRadius: 999, border: '1px solid var(--line)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4,
           background: sortMenu ? 'var(--ink)' : 'var(--fill)', color: sortMenu ? 'var(--cream)' : 'var(--ink)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap' }}>
           <Icon name="sliders" size={16} />{sorter[2]}
         </button>
@@ -208,18 +215,17 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
             ))}
           </div>
         </>}
-        <div style={{ display: 'flex', padding: 4, borderRadius: 999, background: 'var(--fill)', border: '1px solid var(--line)' }}>
-          {[['grid', 'grid'], ['list', 'list']].map(([k, ic]) => (
-            <button key={k} onClick={() => setView(k)} style={{ width: 36, height: 30, borderRadius: 999, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: view === k ? 'var(--surface)' : 'transparent', color: view === k ? 'var(--ink)' : 'var(--ink-3)', boxShadow: view === k ? '0 1px 3px rgba(0,0,0,0.1)' : 'none', transition: 'all .15s' }}>
-              <Icon name={ic} size={18} />
-            </button>
-          ))}
-        </div>
+        <Segmented size="sm" value={view} onChange={setView} options={[['grid', null, 'grid', 'Grid view'], ['list', null, 'list', 'List view']]} />
         </div>
       </div>
 
-      {shown.length === 0 && <div style={{ textAlign: 'center', padding: '28px 0', fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)' }}>{needle ? `No books match “${q.trim()}”` : 'No books here yet'}</div>}
+      {shown.length === 0 && (filter === 'fav' && !needle ? (
+        <div style={{ textAlign: 'center', padding: '28px 12px' }}>
+          <div style={{ width: 56, height: 56, borderRadius: 999, background: 'var(--sage-soft)', color: 'var(--sage)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' }}><Icon name="star" size={26} /></div>
+          <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 16, color: 'var(--ink)' }}>No favorites yet</div>
+          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)', marginTop: 6, lineHeight: 1.45 }}>Tap the star on a book&rsquo;s page, or hold books here and tap Favorite.</div>
+        </div>
+      ) : <div style={{ textAlign: 'center', padding: '28px 0', fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)' }}>{needle ? `No books match “${q.trim()}”` : 'No books here yet'}</div>)}
 
       <div key={filter + view + sort} style={{ animation: 'fadeUp .28s cubic-bezier(.2,.8,.2,1)' }}>
         {view === 'grid' ? (
@@ -244,11 +250,11 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
         <div data-selbar style={{ position: 'fixed', left: 14, right: 14, bottom: 'calc(var(--sab) + 82px)', zIndex: 50, padding: '12px 14px 10px', borderRadius: 'var(--card-radius)', background: 'var(--surface)', border: '1px solid var(--line)', boxShadow: 'var(--shadow-float)', animation: 'fadeUp .22s cubic-bezier(.2,.8,.2,1)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingBottom: 10, borderBottom: '1px solid var(--line)' }}>
             <span style={{ flex: 1, fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15.5, color: 'var(--ink)', letterSpacing: -0.2 }}>{picked.length ? `${picked.length} selected` : 'Tap books to select'}</span>
-            <Chip on={picked.length === shown.length && shown.length > 0} onClick={() => setSel(picked.length === shown.length ? [] : shown.map(b => b.id))} style={{ height: 32, padding: '0 14px', fontSize: 13 }}>{picked.length === shown.length && shown.length ? 'Clear' : 'Select all'}</Chip>
+            <Chip on={allShown} onClick={() => setSel(allShown ? [] : shown.map(b => b.id))} style={{ height: 32, padding: '0 14px', fontSize: 13 }}>{allShown ? 'Clear' : 'Select all'}</Chip>
             <IconBtn name="close" size={32} onClick={() => setSel(null)} />
           </div>
           <div style={{ display: 'flex', paddingTop: 10 }}>
-            {[['pause', 'Pause', canPause.length, pauseSel], ['play', 'Resume', canResume.length, resumeSel], ['bookCheck', 'Finished', canFinish.length, finishSel], ['trash', 'Remove', picked.length, removeSel]].map(([ic, l, n, fn]) => {
+            {[[allFav ? 'star' : 'starOn', allFav ? 'Unfavorite' : 'Favorite', picked.length, favSel], ['pause', 'Pause', canPause.length, pauseSel], ['play', 'Resume', canResume.length, resumeSel], ['bookCheck', 'Finish', canFinish.length, finishSel], ['trash', 'Remove', picked.length, removeSel]].map(([ic, l, n, fn]) => {
               const red = l === 'Remove';
               return (
                 <button key={l} onClick={fn} disabled={!n} style={{ flex: 1, border: 'none', background: 'none', padding: 0, opacity: n ? 1 : 0.35, cursor: n ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
@@ -264,19 +270,17 @@ function LibraryScreen({ go, ctx = {}, update, openBook, forget, openModal, clos
   );
 }
 
-function bookMeta(b) {
-  if (b.status === 'completed') return b.dayLabel;
-  if (b.status === 'unscheduled') return 'Saved';
-  if (b.status === 'paused') return `Paused \u00b7 ${b.planPct}%`;
-  return `${b.planPct}% \u00b7 ${b.dayLabel}`;
-}
-
 const GRID_STATE = {
   active:      { label: 'Reading',  solid: 'var(--st-reading)',  solidFg: '#fff', icon: 'book' },
   completed:   { label: 'Finished', solid: 'var(--st-finished)', solidFg: '#fff', icon: 'check' },
   paused:      { label: 'Paused',   solid: 'var(--st-paused)',   solidFg: '#fff', icon: 'clock' },
   unscheduled: { label: 'Saved',    solid: 'var(--st-saved)',    solidFg: '#fff', icon: 'bookmark' },
 };
+
+// A favourite book's star on its cover
+function FavBadge({ style = {} }) {
+  return <span aria-label="Favorite" style={{ width: 22, height: 22, borderRadius: 999, background: '#fff', color: 'var(--sage)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 4px rgba(0,0,0,0.25)', ...style }}><Icon name="starOn" size={13} /></span>;
+}
 
 function SelDot({ on, style = {} }) {
   return (
@@ -299,6 +303,7 @@ function GridBook({ book, onClick, onHold, selecting, selected }) {
       style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', alignSelf: 'start', transform: press ? 'scale(0.96)' : selecting && selected ? 'scale(0.94)' : 'none', transition: 'transform .14s', WebkitTouchCallout: 'none' }}>
       <div style={{ position: 'relative', borderRadius: 12, outline: selecting && selected ? '2.5px solid var(--sage)' : 'none', outlineOffset: 2 }}>
         {selecting && <SelDot on={selected} style={{ position: 'absolute', left: 6, top: 6, zIndex: 2 }} />}
+        {book.fav && !selecting && <FavBadge style={{ position: 'absolute', left: 6, top: 6, zIndex: 2 }} />}
         <BookCover book={book} w={108} radius={10} foot={22} head={showPct ? 18 : 0} style={{ width: '100%', height: 'auto', aspectRatio: '2/3', boxShadow: 'none' }} />
         {showPct && <span style={{ position: 'absolute', right: 6, top: 6, height: 20, padding: '0 8px', borderRadius: 999, display: 'inline-flex', alignItems: 'center', background: '#fff', color: '#141414', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 11, fontVariantNumeric: 'tabular-nums', boxShadow: '0 1px 4px rgba(0,0,0,0.25)' }}>{bookPage(book)}/{book.pages}</span>}
         <span style={{ position: 'absolute', left: 6, bottom: 6, display: 'inline-flex', alignItems: 'center', gap: 4, height: 18, padding: st.icon ? '0 6px 0 5px' : '0 7px', borderRadius: 999,
@@ -307,7 +312,7 @@ function GridBook({ book, onClick, onHold, selecting, selected }) {
         </span>
       </div>
       <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 13.5, color: 'var(--ink)', marginTop: 8, lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{book.title}</div>
-      {!showPct && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 11.5, color: 'var(--ink-3)', marginTop: 4 }}>{book.status === 'completed' ? book.dayLabel : `${book.pages} pages`}</div>}
+      {!showPct && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 11.5, color: 'var(--ink-3)', marginTop: 4 }}>{book.status === 'completed' ? book.dayLabel : book.pages ? plural(book.pages, 'page') : book.genre}</div>}
     </button>
   );
 }
@@ -346,7 +351,7 @@ function SwipeRow({ book, go, open, setOpen, onRemove, onHold, selecting, select
       <div style={{ position: 'absolute', inset: 0, display: 'flex' }}>
         {act('var(--ink)', 'play', 'Read', dx > 0, () => { setDx(0); setOpen(false); go(); })}
         <div style={{ flex: 1 }} />
-        {act('var(--sage)', 'close', onRemove ? 'Remove' : 'Archive', dx < 0, () => { setDx(0); setOpen(false); onRemove && onRemove(); })}
+        {act('var(--sage)', 'trash', 'Remove', dx < 0, () => { setDx(0); setOpen(false); onRemove && onRemove(); })}
       </div>
       <div onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onClick={tap} onContextMenu={hold.handlers.onContextMenu}
         style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 14, padding: 12, background: selecting && selected ? 'var(--sage-soft)' : 'var(--surface)', cursor: 'pointer', touchAction: 'pan-y', WebkitTouchCallout: 'none',
@@ -355,11 +360,12 @@ function SwipeRow({ book, go, open, setOpen, onRemove, onHold, selecting, select
 
         <BookCover book={book} w={52} radius={7} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {book.fav && <Icon name="starOn" size={15} style={{ color: 'var(--sage)', flexShrink: 0 }} />}
             <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15, color: 'var(--ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{book.title}</div>
             <StatusBadge status={book.status} />
           </div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{book.author ? `By ${book.author} · ` : ''}{book.pages ? `${book.pages} pages` : book.genre}</div>
+          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{book.author ? `By ${book.author} · ` : ''}{book.pages ? plural(book.pages, 'page') : book.genre}</div>
           {book.status !== 'unscheduled' && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
               <div style={{ flex: 1 }}><ProgressBar value={book.planPct} height={5} fill="var(--ink)" /></div>
@@ -367,7 +373,7 @@ function SwipeRow({ book, go, open, setOpen, onRemove, onHold, selecting, select
           )}
           {book.status !== 'unscheduled' && (
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontFamily: 'var(--font-ui)', fontSize: 11.5, color: 'var(--ink-2)', fontVariantNumeric: 'tabular-nums' }}>
-              <span>{book.status === 'completed' ? 'Finished' : `${bookPage(book)}/${book.pages} pages`}</span>
+              <span>{book.status === 'completed' ? 'Finished' : `${bookPage(book)}/${plural(book.pages, 'page')}`}</span>
             </div>
           )}
         </div>
@@ -391,7 +397,7 @@ function Avatar({ account, size = 46, onClick, style = {} }) {
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
   const Tag = onClick ? 'button' : 'div';
   return (
-    <Tag onClick={onClick} aria-label="Profile" style={{ width: size, height: size, borderRadius: 999, border: 'none', padding: 0, flexShrink: 0, overflow: 'hidden', background: 'var(--sage)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: Math.round(size * 0.38), cursor: onClick ? 'pointer' : 'default', ...style }}>
+    <Tag onClick={onClick} aria-label={onClick ? 'Profile photo' : undefined} style={{ width: size, height: size, borderRadius: 999, border: 'none', padding: 0, flexShrink: 0, overflow: 'hidden', background: 'var(--sage)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: Math.round(size * 0.38), cursor: onClick ? 'pointer' : 'default', ...style }}>
       {account && account.photo ? <img src={account.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
         : initials || <Icon name="user" size={snapIcon(size * 0.45)} />}
     </Tag>
@@ -407,7 +413,7 @@ function YouScreen({ theme, setTheme, openModal, closeModal, account, setAccount
   const lib = useLib();
   const life = lifetimeStats(ctx);
   const tp = timeParts(life.secs);
-  const stats = [[life.booksAll, 'Total books'], [life.streak, 'Day streak'], [tp.n, tp.unit === 'reading' ? 'Time reading' : `Total ${tp.unit}`]];
+  const stats = [[life.booksAll, 'Finished'], [life.streak, 'Day streak'], [tp.n, tp.unit === 'reading' ? 'Time reading' : `Total ${tp.unit}`]];
   const n = notifyOf(ctx);
   const [folder, setFolder] = React.useState(() => Platform.folderInfo());
   React.useEffect(() => Platform.onResume(() => setFolder(Platform.folderInfo())), []);
@@ -442,18 +448,7 @@ function YouScreen({ theme, setTheme, openModal, closeModal, account, setAccount
       </div>
 
       <SectionHead title="Appearance" />
-      <div style={{ display: 'flex', padding: 4, borderRadius: 999, background: 'var(--fill)', border: '1px solid var(--line)', marginBottom: 20 }}>
-        {themes.map(([k, label, icon]) => {
-          const on = theme === k;
-          return (
-            <button key={k} onClick={() => setTheme(k)} style={{ flex: 1, height: 40, borderRadius: 999, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-              background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--cream)' : 'var(--ink-2)',
-              fontFamily: 'var(--font-ui)', fontWeight: on ? 600 : 500, fontSize: 13.5, transition: 'all .18s' }}>
-              <Icon name={icon} size={18} /> {label}
-            </button>
-          );
-        })}
-      </div>
+      <Segmented value={theme} onChange={setTheme} style={{ marginBottom: 20 }} options={themes.map(([k, label, icon]) => [k, label, icon])} />
 
       <SectionHead title="Preferences" />
       <div style={{ borderRadius: 'var(--card-radius)', background: 'var(--surface)', border: '1px solid var(--line)', overflow: 'hidden', marginBottom: 20 }}>
@@ -466,7 +461,7 @@ function YouScreen({ theme, setTheme, openModal, closeModal, account, setAccount
           <Toggle on={!!ctx.autoCatchUp} onChange={v => update({ autoCatchUp: v })} />
         </div>
         <PrefRow icon="bell" title="Reminders & rest days" sub={reminderSub} onClick={() => go('reminders')} />
-        <PrefRow icon="target" title="Yearly goal" sub={`${life.goal} books in ${TODAY.getFullYear()}`} onClick={() => openModal(<YearGoalSheet close={closeModal} value={life.goal} done={life.books} onSave={v => update({ yearGoal: v })} />)} />
+        <PrefRow icon="target" title="Yearly goal" sub={`${plural(life.goal, 'book')} in ${TODAY.getFullYear()}`} onClick={() => openModal(<YearGoalSheet close={closeModal} value={life.goal} done={life.books} onSave={v => update({ yearGoal: v })} />)} />
         <PrefRow icon="upload" title="Export data" sub="Save your reading history as a file" onClick={() => openModal(<ExportSheet close={closeModal} ctx={ctx} account={account} />)} />
         <PrefRow icon="download" title="Import data" sub="From a Volapace CSV or JSON export" onClick={() => openModal(<ImportSheet close={closeModal} ctx={ctx} update={update} account={account} setAccount={setAccount} />)} last />
       </div>
@@ -618,7 +613,7 @@ function IncomingSheet({ entry, onAdd, onCancel }) {
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
         <BookCover book={b} w={84} radius={8} style={{ boxShadow: 'none', border: '1px solid var(--line)' }} />
         <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 17, color: 'var(--ink)', letterSpacing: -0.3, lineHeight: 1.25, marginTop: 12, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{b.title}</div>
-        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginTop: 2 }}>PDF{b.pages ? ` · ${b.pages} pages` : ''}</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginTop: 2 }}>PDF{b.pages ? ` · ${plural(b.pages, 'page')}` : ''}</div>
         <div style={{ width: '100%', height: 1, background: 'var(--line)', margin: '16px 0' }} />
         <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 21, color: 'var(--ink)', letterSpacing: -0.4 }}>Add to your library?</div>
         <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)', marginTop: 4, lineHeight: 1.4 }}>It&rsquo;s saved in your Volapace folder, so you can plan it, read it and track your progress.</div>
@@ -666,7 +661,7 @@ function SheetHeader({ icon, title, sub }) {
         <Icon name={icon} size={24} />
       </div>
       <div>
-        <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 21, color: 'var(--ink)' }}>{title}</div>
+        <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 21, color: 'var(--ink)', letterSpacing: -0.4 }}>{title}</div>
         {sub && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginTop: 2 }}>{sub}</div>}
       </div>
     </div>
@@ -683,76 +678,13 @@ function TimeField({ value, onChange, compact }) {
   );
 }
 
-function NotificationSheet({ close, value = DEFAULT_NOTIFY, onSave }) {
-  const [on, setOn] = React.useState(value.on);
-  const [time, setTime] = React.useState(value.time);
-  const [nudge, setNudge] = React.useState(value.rescue);
-  const blocked = on && !Platform.notificationsAllowed();
-  return (
-    <BottomSheet>
-      <SheetHeader icon="bell" title="Notification tuning" sub="When Volapace should nudge you" />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <SheetToggleRow title="Daily reminder" sub="One nudge a day, unless you already read" on={on} onChange={setOn} />
-        {on && <TimeField value={time} onChange={setTime} />}
-        <SheetToggleRow title="Streak rescue" sub="Extra alert at 9 PM if your streak is about to break" on={nudge} onChange={setNudge} />
-        {blocked && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', lineHeight: 1.4 }}>Android will ask to allow notifications when you tap Done.</div>}
-      </div>
-      <div style={{ marginTop: 24 }}><Button full onClick={() => { onSave && onSave({ on, time, rescue: nudge }); close(); }}>Done</Button></div>
-    </BottomSheet>
-  );
-}
-
-function ReadingWindowsSheet({ close, value = DEFAULT_QUIET, onSave }) {
-  const [on, setOn] = React.useState(value.on);
-  const [from, setFrom] = React.useState(value.from);
-  const [to, setTo] = React.useState(value.to);
-  const [days, setDays] = React.useState(value.days);
-  const mins = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
-  const a = mins(from) / 1440 * 100, b = mins(to) / 1440 * 100;
-  return (
-    <BottomSheet>
-      <SheetHeader icon="calendar" title="Reading windows" sub="Hours to keep quiet so nudges never interrupt" />
-      <div style={{ marginBottom: 12 }}><SheetToggleRow title="Quiet hours" sub="Reminders that fall inside wait until after" on={on} onChange={setOn} /></div>
-      {on && <>
-        <div style={{ padding: '16px 16px', borderRadius: 14, background: 'var(--surface)', border: '1px solid var(--line)', marginBottom: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 14.5, color: 'var(--ink)' }}>Quiet hours</span>
-            <span style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 18, color: 'var(--sage-deep)' }}>{fmt12(from)} &ndash; {fmt12(to)}</span>
-          </div>
-          <div style={{ position: 'relative', height: 30, display: 'flex', alignItems: 'center', marginTop: 12 }}>
-            <div style={{ position: 'absolute', left: 0, right: 0, height: 8, borderRadius: 999, background: 'var(--track-off)' }} />
-            {b > a ? <div style={{ position: 'absolute', left: `${a}%`, width: `${b - a}%`, height: 8, borderRadius: 999, background: 'var(--sage)' }} />
-              : <><div style={{ position: 'absolute', left: 0, width: `${b}%`, height: 8, borderRadius: 999, background: 'var(--sage)' }} /><div style={{ position: 'absolute', left: `${a}%`, right: 0, height: 8, borderRadius: 999, background: 'var(--sage)' }} /></>}
-            {[a, b].map((p, i) => <div key={i} style={{ position: 'absolute', left: `${p}%`, width: 22, height: 22, borderRadius: 999, background: '#fff', boxShadow: '0 2px 8px rgba(0,0,0,.25), 0 0 0 2.5px var(--sage)', transform: 'translateX(-50%)' }} />)}
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 12 }}>
-            <TimeField value={from} onChange={setFrom} />
-            <TimeField value={to} onChange={setTo} />
-          </div>
-        </div>
-        <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13, color: 'var(--ink-2)', marginBottom: 10 }}>Active days</div>
-        <div style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
-          {Object.keys(days).map(d => {
-            const sel = days[d];
-            return (
-              <button key={d} onClick={() => setDays(s => ({ ...s, [d]: !s[d] }))} style={{
-                flex: 1, height: 44, cursor: 'pointer', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 12.5,
-                border: `1px solid ${sel ? 'var(--ink)' : 'var(--line)'}`, borderRadius: 999,
-                background: sel ? 'var(--ink)' : 'var(--fill)', color: sel ? 'var(--cream)' : 'var(--ink-3)',
-              }}>{d[0]}</button>
-            );
-          })}
-        </div>
-      </>}
-      <div style={{ marginTop: 24 }}><Button full onClick={() => { onSave && onSave({ on, from, to, days }); close(); }}>Save windows</Button></div>
-    </BottomSheet>
-  );
-}
-
 function AccountSheet({ close, account, onSave }) {
   const [name, setName] = React.useState(account.name || '');
   const [email, setEmail] = React.useState(account.email || '');
   const [since, setSince] = React.useState(/^\d{4}-\d{2}-\d{2}$/.test(account.since || '') ? account.since : '');
+  const [type, setType] = React.useState(account.readerType || ''); // same choice as on first run; it sets the pace new plans start with
+  const [photo, setPhoto] = React.useState(account.photo || ''); // applied with Save, like the other fields
+  const pickPhoto = async () => { const p = await Platform.pickImage(); if (p) setPhoto(p); };
   const validEmail = !email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const ok = validEmail;
   const field = (label, value, set, props = {}) => (
@@ -764,16 +696,37 @@ function AccountSheet({ close, account, onSave }) {
   );
   return (
     <BottomSheet>
-      <SheetHeader icon="user" title="Account details" sub="Kept on this phone only" />
+      <SheetHeader icon="user" title="Profile details" sub="Kept on this phone only" />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>
+        <div style={{ position: 'relative' }}>
+          <Avatar account={{ name, photo }} size={64} onClick={pickPhoto} />
+          <span style={{ position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, borderRadius: 999, background: 'var(--ink)', color: 'var(--cream)', border: '2px solid var(--cream)', display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}><Icon name="camera" size={12} /></span>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <Button variant="soft" icon="camera" style={{ height: 38, padding: "0 14px", fontSize: 14 }} onClick={pickPhoto}>{photo ? 'Change photo' : 'Add photo'}</Button>
+          {photo && <Button variant="soft" style={{ height: 38, padding: "0 14px", fontSize: 14 }} onClick={() => setPhoto('')}>Remove</Button>}
+        </div>
+      </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {field('Display name', name, setName, { autoComplete: 'name', placeholder: 'Your name' })}
         {field('Email (optional)', email, setEmail, { type: 'email', autoComplete: 'email', placeholder: 'you@example.com' })}
         {!validEmail && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--sage)', marginTop: -4, paddingLeft: 4 }}>Enter a valid email address</div>}
         {field('Reading since', since, setSince, { type: 'date', max: dayISO(TODAY) })}
       </div>
+      {/* reader type: a dropdown, same choices as on first run; it sets the pace new plans start with */}
+      <label style={{ position: 'relative', display: 'block', marginTop: 10, padding: '10px 14px', borderRadius: 14, background: 'var(--fill)', border: '1px solid var(--line)' }}>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)' }}>What kind of reader are you?</div>
+        <select value={type} onChange={e => setType(e.target.value)}
+          style={{ width: '100%', appearance: 'none', WebkitAppearance: 'none', border: 'none', outline: 'none', background: 'transparent', colorScheme: 'light dark', minHeight: 24, padding: '4px 28px 0 0', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 16, color: type ? 'var(--ink)' : 'var(--ink-3)', cursor: 'pointer' }}>
+          <option value="">Not set</option>
+          {READER_TYPES.map(t => <option key={t.k} value={t.k}>{t.label}</option>)}
+        </select>
+        <Icon name="chevronDown" size={18} style={{ position: 'absolute', right: 14, bottom: 12, color: 'var(--ink-3)', pointerEvents: 'none' }} />
+      </label>
+      <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', margin: '6px 4px 0' }}>New plans start at a pace that suits it.</div>
       <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
         <Button variant="soft" style={{ flex: 1 }} onClick={close}>Cancel</Button>
-        <Button style={{ flex: 2 }} disabled={!ok} onClick={() => { onSave({ ...account, name: name.trim(), email: email.trim(), since: since || account.since || '' }); close(); }}>Save changes</Button>
+        <Button style={{ flex: 2 }} disabled={!ok} onClick={() => { const a = { ...account, name: name.trim(), email: email.trim(), since: since || '' }; if (type) a.readerType = type; else delete a.readerType; if (photo) a.photo = photo; else delete a.photo; onSave(a); close(); }}>Save changes</Button>
       </div>
     </BottomSheet>
   );
@@ -824,11 +777,7 @@ function ExportSheet({ close, ctx, account }) {
     <BottomSheet>
       <SheetHeader icon="upload" title="Export data" sub="A copy of your reading history" />
       <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginBottom: 8 }}>Format</div>
-      <div style={{ display: 'flex', padding: 4, borderRadius: 999, background: 'var(--fill)', marginBottom: 16 }}>
-        {[['csv', 'CSV · spreadsheets'], ['json', 'JSON · developers']].map(([k, l]) => (
-          <button key={k} onClick={() => setFmt(k)} style={{ flex: 1, height: 36, borderRadius: 999, border: 'none', cursor: 'pointer', fontFamily: 'var(--font-ui)', fontWeight: fmt === k ? 600 : 500, fontSize: 13.5, background: fmt === k ? 'var(--ink)' : 'transparent', color: fmt === k ? 'var(--cream)' : 'var(--ink-2)' }}>{l}</button>
-        ))}
-      </div>
+      <Segmented value={fmt} onChange={setFmt} style={{ marginBottom: 16 }} options={[['csv', 'CSV · spreadsheets'], ['json', 'JSON · developers']]} />
       <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginBottom: 8 }}>Include</div>
       <div style={{ borderRadius: 16, border: '1px solid var(--line)', overflow: 'hidden' }}>
         {opts.map(([k, t, sub], i) => (
@@ -859,7 +808,7 @@ function YearGoalSheet({ close, value, done = 0, onSave }) {
         {[6, 12, 24, 52].map(n => <Chip key={n} on={v === n} onClick={() => setV(n)} style={{ flex: 1 }}>{n}</Chip>)}
       </div>
       <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginTop: 14, lineHeight: 1.4 }}>
-        That&rsquo;s about one book every {Math.max(1, Math.round(365 / v))} days. You&rsquo;ve finished {done} so far.
+        That&rsquo;s about one book every {Math.max(1, Math.round(365 / v)) === 1 ? 'day' : `${Math.round(365 / v)} days`}. You&rsquo;ve finished {done} so far.
       </div>
       <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
         <Button variant="soft" style={{ flex: 1 }} onClick={close}>Cancel</Button>
@@ -869,21 +818,9 @@ function YearGoalSheet({ close, value, done = 0, onSave }) {
   );
 }
 
-function SheetToggleRow({ title, sub, on, onChange }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', borderRadius: 14, background: 'var(--fill)', border: '1px solid var(--line)' }}>
-      <div style={{ flex: 1 }}>
-        <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15, color: 'var(--ink)' }}>{title}</div>
-        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>{sub}</div>
-      </div>
-      <Toggle on={on} onChange={onChange} />
-    </div>
-  );
-}
-
 Object.assign(window, {
   LibraryScreen, YouScreen, BottomSheet, VirtualRows, notifyOf, quietOf, Avatar, PhotoSheet, sinceLabel,
-  ExportSheet, YearGoalSheet, NotificationSheet, ReadingWindowsSheet, AccountSheet,
+  ExportSheet, YearGoalSheet, AccountSheet,
 });
 
 // Every bookmark in every book, grouped by book
@@ -970,7 +907,7 @@ function importData(data, ctx, update, account, setAccount) {
     const t = target(b.title), s = t.s;
     if (+b.pages) s.pages = +b.pages;
     if (+b.currentPage) s.page = +b.currentPage;
-    if (+b.planDays) { s.days = +b.planDays; s.doneDays = +b.daysDone || 0; s.ppd = +b.pagesPerDay || undefined; s.planVer = 1; s.planDraft = false; }
+    if (+b.planDays) { s.days = +b.planDays; s.doneDays = +b.daysDone || 0; s.ppd = +b.pagesPerDay || undefined; s.planVer = 1; s.planDraft = false; s.planAnchor = { date: dayISO(TODAY), done: s.doneDays }; }
     const skip = numList(b.skippedPages); if (skip.length) s.skip = skip;
     const rp = numList(b.readPages); if (rp.length) s.readPages = rp;
     if (String(b.status).toLowerCase() === 'finished') {

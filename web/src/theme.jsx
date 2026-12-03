@@ -2,7 +2,6 @@
 // Exports to window. Load after React/Babel, before screens.
 
 const FONT_UI = 'var(--font-ui)';
-const FONT_SERIF = 'var(--font-serif)';
 
 // ─────────────────────────────────────────────────────────────
 // Icons — one system for the whole app.
@@ -18,10 +17,13 @@ const ICON_PATHS = {
   check: <path d="M5 12.5l4.5 4.5L19 7.5"/>,
   close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>,
   plus: <path d="M12 5v14M5 12h14"/>,
+  flag: <path d="M6 20.5V4m0 0h11l-2.5 4.25L17 12.5H6"/>,
   minus: <path d="M5 12h14"/>,
   edit: <><path d="M15.2 4.8l4 4L9 19H5v-4z"/><path d="M13 7l4 4"/></>,
   trash: <><path d="M4.5 7h15M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7"/><path d="M6.5 7l.8 11.6A1.5 1.5 0 0 0 8.8 20h6.4a1.5 1.5 0 0 0 1.5-1.4L17.5 7M10 11v5M14 11v5"/></>,
   search: <><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></>,
+  star: <path d="M12 3.8l2.55 5.17 5.7.83-4.12 4.02.97 5.68L12 16.82l-5.1 2.68.97-5.68L3.75 9.8l5.7-.83z"/>,
+  starOn: <path d="M12 3.8l2.55 5.17 5.7.83-4.12 4.02.97 5.68L12 16.82l-5.1 2.68.97-5.68L3.75 9.8l5.7-.83z" fill="currentColor"/>,
   highlighter: <><path d="M14.8 4.2l5 5-7.6 7.6-5-5z"/><path d="M7.2 11.8l-1.4 1.4v3l-2 2h4.6l1.8-1.8M13 20h7"/></>,
   copy: <><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></>,
   selectAll: <><path d="M4.5 8V6A1.5 1.5 0 0 1 6 4.5h2M16 4.5h2A1.5 1.5 0 0 1 19.5 6v2M19.5 16v2a1.5 1.5 0 0 1-1.5 1.5h-2M8 19.5H6A1.5 1.5 0 0 1 4.5 18v-2"/><path d="M8.5 9.5h7M8.5 12h7M8.5 14.5h4.5"/></>,
@@ -88,14 +90,16 @@ function Icon({ name, size = 24, weight = 'regular', style = {} }) {
 // ─────────────────────────────────────────────────────────────
 // Primary / secondary buttons
 // ─────────────────────────────────────────────────────────────
-function Button({ children, onClick, variant = 'primary', icon, full, style = {}, disabled }) {
+// size 'sm' is for actions inside cards and bars (36 high); the default is the page-level button (52)
+function Button({ children, onClick, variant = 'primary', size, icon, full, style = {}, disabled }) {
+  const sm = size === 'sm';
   const [press, setPress] = React.useState(false);
   const base = {
-    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-    fontFamily: FONT_UI, fontWeight: 600, fontSize: 16, letterSpacing: -0.2,
-    height: 52, padding: '0 24px', borderRadius: 999, border: 'none', cursor: 'pointer',
+    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+    fontFamily: FONT_UI, fontWeight: 600, fontSize: sm ? 13.5 : 16, letterSpacing: -0.2, whiteSpace: 'nowrap',
+    height: sm ? 36 : 52, padding: sm ? '0 14px' : '0 24px', borderRadius: 999, border: 'none', cursor: 'pointer',
     width: full ? '100%' : undefined, boxSizing: 'border-box',
-    transition: 'transform .14s cubic-bezier(.2,.8,.2,1), filter .14s, box-shadow .2s',
+    transition: 'transform .14s cubic-bezier(.2,.8,.2,1)',
     transform: press ? 'scale(0.975)' : 'scale(1)',
     opacity: disabled ? 0.45 : 1, pointerEvents: disabled ? 'none' : 'auto',
     WebkitTapHighlightColor: 'transparent', userSelect: 'none',
@@ -104,14 +108,16 @@ function Button({ children, onClick, variant = 'primary', icon, full, style = {}
     primary: { background: 'var(--ink)', color: 'var(--cream)', boxShadow: 'none' },
     accent: { background: 'var(--sage)', color: '#fff', boxShadow: 'none' },
     soft: { background: 'var(--fill)', color: 'var(--ink)', boxShadow: 'none' },
-    ghost: { background: 'var(--surface)', color: 'var(--ink)', boxShadow: 'inset 0 0 0 1px var(--line)' },
-    dark: { background: 'var(--ink)', color: 'var(--cream)', boxShadow: 'none' },
+    outline: { background: 'transparent', color: 'var(--ink)', boxShadow: 'inset 0 0 0 1.5px var(--line)' },
+    // on the red feature card: white solid, or white outline
+    onAccent: { background: '#fff', color: 'var(--sage)', boxShadow: 'none' },
+    onAccentOutline: { background: 'transparent', color: '#fff', boxShadow: 'inset 0 0 0 1.5px rgba(255,255,255,0.8)' },
   };
   return (
     <button onClick={onClick} disabled={disabled}
       onPointerDown={() => setPress(true)} onPointerUp={() => setPress(false)} onPointerLeave={() => setPress(false)}
       style={{ ...base, ...variants[variant], ...style }}>
-      {icon && <Icon name={icon} size={20} />}
+      {icon && <Icon name={icon} size={sm ? 16 : 20} />}
       {children}
     </button>
   );
@@ -120,12 +126,10 @@ function Button({ children, onClick, variant = 'primary', icon, full, style = {}
 // ─────────────────────────────────────────────────────────────
 // Card
 // ─────────────────────────────────────────────────────────────
-function Card({ children, style = {}, pad = 16, glass, ...rest }) {
+function Card({ children, style = {}, pad = 16, ...rest }) {
   return (
     <div style={{
-      background: glass ? 'var(--glass)' : 'var(--surface)',
-      backdropFilter: glass ? 'blur(20px) saturate(140%)' : undefined,
-      WebkitBackdropFilter: glass ? 'blur(20px) saturate(140%)' : undefined,
+      background: 'var(--surface)',
       border: '1px solid var(--line)',
       borderRadius: 'var(--card-radius)', padding: pad,
       boxShadow: 'var(--shadow-card)', boxSizing: 'border-box', ...style,
@@ -136,9 +140,9 @@ function Card({ children, style = {}, pad = 16, glass, ...rest }) {
 // ─────────────────────────────────────────────────────────────
 // Toggle switch (iOS style, sage when on)
 // ─────────────────────────────────────────────────────────────
-function Toggle({ on, onChange }) {
+function Toggle({ on, onChange, label }) {
   return (
-    <button onClick={() => onChange(!on)} style={{
+    <button role="switch" aria-checked={!!on} aria-label={label} onClick={() => onChange(!on)} style={{
       width: 50, height: 30, borderRadius: 999, border: 'none', cursor: 'pointer', padding: 0,
       background: on ? 'var(--sage)' : 'var(--track-off)',
       position: 'relative', transition: 'background .22s cubic-bezier(.2,.8,.2,1)',
@@ -171,14 +175,14 @@ function ProgressBar({ value, height = 6, track = 'var(--track-off)', fill = 'va
 // ─────────────────────────────────────────────────────────────
 // Progress ring (Apple Watch style)
 // ─────────────────────────────────────────────────────────────
-function Ring({ value, size = 92, stroke = 10, children }) {
+function Ring({ value, size = 92, stroke = 10, color = 'var(--sage)', children }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   return (
     <div style={{ width: size, height: size, position: 'relative' }}>
       <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
         <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="var(--track-off)" strokeWidth={stroke} />
-        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="var(--sage)" strokeWidth={stroke}
+        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={stroke}
           strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, value/100))}
           style={{ transition: 'stroke-dashoffset .7s cubic-bezier(.2,.8,.2,1)' }} />
       </svg>
@@ -199,12 +203,14 @@ function Eyebrow({ children, style = {} }) {
   }}>{children}</div>;
 }
 
-// Section header: title + optional action ("View all")
+// Section header: title + optional action ("See all")
 function SectionHead({ title, action, onAction, style = {} }) {
   return (
     <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12, ...style }}>
       <span style={{ fontFamily: FONT_UI, fontWeight: 600, fontSize: 17, color: 'var(--ink)', letterSpacing: -0.2 }}>{title}</span>
-      {action && <button onClick={onAction} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: FONT_UI, fontWeight: 500, fontSize: 13.5, color: 'var(--ink-2)' }}>{action}</button>}
+      {action && (onAction
+        ? <button onClick={onAction} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: FONT_UI, fontWeight: 500, fontSize: 13.5, color: 'var(--ink-2)' }}>{action}</button>
+        : <span style={{ fontFamily: FONT_UI, fontSize: 13.5, color: 'var(--ink-3)' }}>{action}</span>)}
     </div>
   );
 }
@@ -227,14 +233,43 @@ function Chip({ on, children, onClick, style = {} }) {
 }
 
 // Round icon button (light fill)
-function IconBtn({ name, onClick, size = 44, dark, style = {} }) {
+function IconBtn({ name, onClick, size = 44, dark, label, style = {} }) {
   return (
-    <button onClick={onClick} style={{
+    <button onClick={onClick} aria-label={label || name} title={label} style={{
       width: size, height: size, borderRadius: 999, border: dark ? 'none' : '1px solid var(--line)', cursor: 'pointer', flexShrink: 0,
       background: dark ? 'var(--ink)' : 'var(--fill)', color: dark ? 'var(--cream)' : 'var(--ink)',
       display: 'flex', alignItems: 'center', justifyContent: 'center', ...style,
     }}><Icon name={name} size={snapIcon(size * 0.46)} /></button>
   );
+}
+
+// The back button on every pushed screen
+const BackBtn = ({ onClick, style }) => <IconBtn name="arrowLeft" label="Back" size={40} onClick={onClick} style={style} />;
+
+// Segmented switch: one look everywhere (fill track with a hairline, ink pill for the choice).
+// options: [[key, label, icon?], ...]; label may be omitted for icon-only options.
+function Segmented({ options, value, onChange, size, style = {} }) {
+  const h = size === 'sm' ? 32 : 36;
+  return (
+    <div role="tablist" style={{ display: 'flex', padding: 3, borderRadius: 999, background: 'var(--fill)', border: '1px solid var(--line)', ...style }}>
+      {options.map(([k, l, ic, aria]) => {
+        const on = value === k;
+        return (
+          <button key={k} role="tab" aria-selected={on} aria-label={aria || (typeof l === 'string' ? l : undefined)} onClick={() => onChange(k)} style={{
+            flex: l ? 1 : '0 0 auto', minWidth: l ? 0 : h + 8, height: h, padding: '0 10px', borderRadius: 999, border: 'none', cursor: 'pointer',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, whiteSpace: 'nowrap',
+            fontFamily: FONT_UI, fontWeight: on ? 600 : 500, fontSize: 13.5, background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--cream)' : 'var(--ink-2)',
+            transition: 'background .18s, color .18s',
+          }}>{ic && <Icon name={ic} size={16} />}{l}</button>
+        );
+      })}
+    </div>
+  );
+}
+
+// Quiet text action under a form or at the top right (Skip, Just read, Change pace)
+function TextBtn({ children, onClick, style = {} }) {
+  return <button onClick={onClick} style={{ border: 'none', background: 'none', padding: 8, cursor: 'pointer', fontFamily: FONT_UI, fontWeight: 600, fontSize: 14, color: 'var(--ink-2)', ...style }}>{children}</button>;
 }
 
 // Search field (tappable)
@@ -250,7 +285,6 @@ function SearchBar({ placeholder = 'Search books or authors', onClick, style = {
   );
 }
 
-// Horizontal scroller with edge-to-edge bleed
 // Horizontal scroller — clipped to the page's content edges (never bleeds to the phone edge)
 function HScroll({ children, gap = 12, style = {} }) {
   return (
@@ -285,6 +319,9 @@ function fireConfetti(host) {
   }
 }
 
-Object.assign(window, { ICON_PATHS, ICON_SCALE, snapIcon,
-  Icon, Button, Card, Toggle, ProgressBar, Ring, Eyebrow, SectionHead, Chip, IconBtn, SearchBar, HScroll, fireConfetti, FONT_UI, FONT_SERIF,
+// "1 page", "3 pages": a count with its word in the right form
+const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+
+Object.assign(window, { plural, ICON_PATHS, ICON_SCALE, snapIcon,
+  Icon, Button, Card, Toggle, ProgressBar, Ring, Eyebrow, SectionHead, Chip, IconBtn, BackBtn, Segmented, TextBtn, SearchBar, HScroll, fireConfetti, FONT_UI,
 });

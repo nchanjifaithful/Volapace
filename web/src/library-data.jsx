@@ -2,8 +2,6 @@
 // Covers are original stylizations (no reproduced cover art). Load before screens4/5.
 
 // No sample catalogue: the library starts empty and fills with the reader's own books.
-const BOOKS = [];
-
 // Generated typographic cover for books without a rendered first page (paper books, PDFs still indexing)
 const COVER_PALETTES = [
   { bg: ['#0E3B45', '#07212C'], ink: '#F4E9C9', accent: '#E8C547' },
@@ -41,9 +39,13 @@ function entryBook(e, ctx = {}) {
     title: e.title || 'Untitled', author: e.author || '', pages, page, planPct: pct, status,
     genre: e.paper ? 'Paper book' : 'PDF', cover: coverStyleFor(e.title, e.paper),
     dayLabel: finished ? (fin ? `Finished ${new Date(fin).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : 'Finished') : hasPlan ? `Day ${Math.min(s.days, (s.doneDays || 0) + 1)} of ${s.days}` : started ? 'No plan' : '',
-    snap: s, planned: hasPlan,
+    snap: s, planned: hasPlan, fav: !!e.fav,
   };
 }
+
+// Favourite books: a flag on the library entry (not per plan), so it stays through new plans and resets.
+const isFav = (id) => { const e = id && Lib.get(id); return !!(e && e.fav); };
+const setFav = (id, on) => { if (id && Lib.get(id)) Lib.upsert({ id, fav: !!on }); };
 
 const STATUS_META = {
   active:      { label: 'Reading', tone: 'sage' },
@@ -53,28 +55,31 @@ const STATUS_META = {
 };
 
 // ── Typographic cover (original artwork, parameterized) ───────
-function BookCover({ book, w = 150, radius = 10, style = {}, scanning = false, foot = 0, head = 0 }) {
-  if (book.coverImg) return <img src={book.coverImg} alt="" loading="lazy" decoding="async" style={{ width: w, height: w * 1.5, borderRadius: radius, objectFit: 'cover', objectPosition: 'top', background: '#fff', display: 'block', flexShrink: 0, boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.08)', ...style }} />;
+function BookCover({ book, w = 150, radius = 10, style = {}, foot = 0, head = 0 }) {
+  if (book.coverImg) return <img src={book.coverImg} alt="" loading="lazy" decoding="async" style={{ width: w, height: w * 1.5, borderRadius: radius, objectFit: 'cover', objectPosition: 'top', background: '#fff', display: 'block', flexShrink: 0, boxShadow: 'inset 0 0 0 1px var(--line)', ...style }} />;
   if (!book.cover) book = { ...book, cover: coverStyleFor(book.title, book.paper) };
   const c = book.cover;
   const h = w * 1.5;
   const wrap = {
     width: w, height: h, borderRadius: radius, position: 'relative', overflow: 'hidden',
     background: c.bg[0],
-    boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.06)',
+    boxShadow: 'inset 0 0 0 1px var(--line)',
     flexShrink: 0, ...style,
   };
   const serif = 'var(--font-serif)';
+  // long titles: smaller type, a few lines at most, and words that can't fit break instead of spilling out
+  const n = (book.title || '').length, fit = n > 70 ? 0.62 : n > 40 ? 0.76 : n > 24 ? 0.9 : 1;
+  const clamp = (lines) => ({ display: '-webkit-box', WebkitLineClamp: lines, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' });
 
   let inner;
   if (c.layout === 'classic') {
     inner = (
       <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', padding: `calc(13% + ${head}px) 11% calc(13% + ${foot}px)`, textAlign: 'center' }}>
         <div style={{ fontFamily: serif, fontSize: w * 0.072, letterSpacing: w * 0.02, color: c.accent, textTransform: 'uppercase', fontWeight: 500 }}>{c.eyebrow}</div>
-        <div>
-          <div style={{ fontFamily: serif, fontWeight: 600, fontSize: w * 0.135, lineHeight: 1.12, color: c.ink, letterSpacing: 0.3 }}>{book.title}</div>
+        <div style={{ width: '100%', minWidth: 0 }}>
+          <div style={{ fontFamily: serif, fontWeight: 600, fontSize: w * 0.135 * fit, lineHeight: 1.12, color: c.ink, letterSpacing: 0.3, ...clamp(5) }}>{book.title}</div>
           <div style={{ width: '44%', height: 2, background: c.accent, margin: `${w * 0.05}px auto`, opacity: 0.85 }} />
-          <div style={{ fontFamily: serif, fontSize: w * 0.056, letterSpacing: 1.1, color: c.ink, opacity: 0.82, textTransform: 'uppercase' }}>{book.author}</div>
+          <div style={{ fontFamily: serif, fontSize: w * 0.056, letterSpacing: 1.1, color: c.ink, opacity: 0.82, textTransform: 'uppercase', ...clamp(2) }}>{book.author}</div>
         </div>
         <div style={{ fontFamily: serif, fontSize: w * 0.05, letterSpacing: 2, color: c.accent, opacity: 0.7 }}>&#9670; &#9670; &#9670;</div>
       </div>
@@ -86,10 +91,10 @@ function BookCover({ book, w = 150, radius = 10, style = {}, scanning = false, f
           <div style={{ fontFamily: serif, fontSize: w * 0.064, letterSpacing: w * 0.018, color: c.accent, textTransform: 'uppercase', fontWeight: 500 }}>{c.eyebrow}</div>
         </div>
         <div style={{ background: 'rgba(255,255,255,0.10)', borderTop: `2px solid ${c.accent}`, borderBottom: `2px solid ${c.accent}`, padding: `${w * 0.08}px ${w * 0.1}px` }}>
-          <div style={{ fontFamily: serif, fontWeight: 600, fontSize: w * 0.155, lineHeight: 1.05, color: c.ink }}>{book.title}</div>
+          <div style={{ fontFamily: serif, fontWeight: 600, fontSize: w * 0.155 * fit, lineHeight: 1.05, color: c.ink, ...clamp(4) }}>{book.title}</div>
         </div>
         <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end', padding: `0 ${w * 0.1}px ${w * 0.12 + foot}px` }}>
-          <div style={{ fontFamily: serif, fontSize: w * 0.062, letterSpacing: 0.8, color: c.ink, opacity: 0.85, textTransform: 'uppercase' }}>{book.author}</div>
+          <div style={{ fontFamily: serif, fontSize: w * 0.062, letterSpacing: 0.8, color: c.ink, opacity: 0.85, textTransform: 'uppercase', minWidth: 0, ...clamp(2) }}>{book.author}</div>
         </div>
       </div>
     );
@@ -98,11 +103,11 @@ function BookCover({ book, w = 150, radius = 10, style = {}, scanning = false, f
       <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: `${w * 0.12 + head}px ${w * 0.1}px ${w * 0.12 + foot}px`, textAlign: 'left' }}>
         <div>
           <div style={{ width: w * 0.18, height: 3, background: c.accent, marginBottom: w * 0.07 }} />
-          <div style={{ fontFamily: serif, fontWeight: 600, fontSize: w * 0.165, lineHeight: 1.04, color: c.ink, letterSpacing: 0.2 }}>{book.title}</div>
+          <div style={{ fontFamily: serif, fontWeight: 600, fontSize: w * 0.165 * fit, lineHeight: 1.04, color: c.ink, letterSpacing: 0.2, ...clamp(5) }}>{book.title}</div>
         </div>
         <div>
           <div style={{ fontFamily: serif, fontSize: w * 0.058, letterSpacing: w * 0.012, color: c.accent, textTransform: 'uppercase', marginBottom: w * 0.03 }}>{c.eyebrow}</div>
-          <div style={{ fontFamily: serif, fontSize: w * 0.062, letterSpacing: 0.6, color: c.ink, opacity: 0.85, textTransform: 'uppercase' }}>{book.author}</div>
+          <div style={{ fontFamily: serif, fontSize: w * 0.062, letterSpacing: 0.6, color: c.ink, opacity: 0.85, textTransform: 'uppercase', ...clamp(2) }}>{book.author}</div>
         </div>
       </div>
     );
@@ -111,7 +116,6 @@ function BookCover({ book, w = 150, radius = 10, style = {}, scanning = false, f
   return (
     <div style={wrap}>
       {inner}
-      {scanning && typeof ScanOverlay !== 'undefined' && <ScanOverlay w={w} />}
     </div>
   );
 }
@@ -139,4 +143,4 @@ function StatusBadge({ status, style = {} }) {
   );
 }
 
-Object.assign(window, { BOOKS, STATUS_META, BookCover, StatusBadge, entryBook, coverStyleFor });
+Object.assign(window, { isFav, setFav, STATUS_META, BookCover, StatusBadge, entryBook, coverStyleFor });

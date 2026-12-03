@@ -1,15 +1,13 @@
 // app.jsx — Volapace shell: onboarding + 4-tab app, theming, modals, persistence, Android integration
 
 const ACCENT = '#D90429';
-const ONBOARD = ['intro', 'hello', 'upload', 'scan', 'pace', 'reminders', 'summary', 'welcome'];
 const TABS = ['today', 'progress', 'notes', 'library', 'you'];
 const PUSHED = ['book', 'reader', 'streak'];
-const VALID = [...ONBOARD, ...TABS, ...PUSHED];
 const FULL = ['reader', 'intro', 'welcome', 'streak']; // screens that fill the viewport exactly
 
 // A plan being set up (Pace → Reminders → Summary) is a draft until Start. Leaving the setup without
 // starting puts the book back exactly as it was: no plan if it had none, or its old plan.
-const PLAN_KEYS = ['days', 'ppd', 'doneDays', 'goalType', 'chPerDay', 'minutes', 'mode', 'restDays', 'planStart', 'planVer', 'planDays', 'dayDates', 'skip', 'finishedAt', 'paused', 'planStartDate', 'planAnchor', 'page'];
+const PLAN_KEYS = ['days', 'ppd', 'doneDays', 'goalType', 'chPerDay', 'minutes', 'mode', 'restDays', 'planStart', 'planVer', 'planDays', 'dayDates', 'skip', 'finishedAt', 'paused', 'planStartDate', 'planAnchor', 'planBy', 'page'];
 const SETUP = ['pace', 'reminders', 'summary', 'welcome'];
 function endDraft(c) {
   if (!c.planDraft) return c;
@@ -24,7 +22,7 @@ function App() {
   // A fresh start always opens on Today (or the first steps, before there's anything to read)
   const [screen, setScreen] = React.useState(() => {
     if (!localStorage.getItem('vp_intro')) return 'intro';
-    return Lib.list().length || readJSON('vp_ctx', {}).days ? 'today' : 'upload';
+    return Lib.list().length || readJSON('vp_ctx', {}).days || localStorage.getItem('vp_skip_add') ? 'today' : 'upload';
   });
   const [themeMode, setThemeMode] = React.useState(() => localStorage.getItem('vp_theme') || 'system');
   const [account, setAccountRaw] = React.useState(() => ({ name: '', email: '', since: '', ...readJSON('vp_account', {}) }));
@@ -32,6 +30,14 @@ function App() {
   const [modal, setModal] = React.useState(null);
   const [libSel, setLibSel] = React.useState(null); // Library: ids of selected books, or null when not selecting
   const [splash, setSplash] = React.useState(true);
+  // the bar at the bottom for short messages ("Added to favorites" with Undo, "Copied"…)
+  const [toast, setToast] = React.useState(null);
+  const toastT = React.useRef(0);
+  window.__vpToast = (text, opts = {}) => {
+    clearTimeout(toastT.current);
+    setToast({ text, icon: opts.icon, action: opts.action, k: Date.now() });
+    toastT.current = setTimeout(() => setToast(null), opts.action ? 4000 : 2400);
+  };
   const prevRef = React.useRef('today'); // where a pushed screen was opened from
   const paceFrom = React.useRef('upload'); // where Back on "Choose your pace" goes
   const confettiRef = React.useRef(null);
@@ -71,7 +77,8 @@ function App() {
     if (PUSHED.includes(next) || next === 'upload' || (next === 'reminders' && !ctxRef.current.planDraft && !(data && data.planDraft))) prevRef.current = TABS.includes(screen) || screen === 'book' ? screen : prevRef.current || 'today';
     navigate(next, data);
   };
-  const hasAnything = () => Lib.list().length > 0 || !!ctxRef.current.days;
+  // past the first-book step: something to read, or the user chose Skip on it
+  const hasAnything = () => Lib.list().length > 0 || !!ctxRef.current.days || !!localStorage.getItem('vp_skip_add');
   const back = () => {
     if (screen === 'pace') navigate(paceFrom.current || 'today');
     else if (screen === 'scan') navigate('upload');
@@ -170,19 +177,20 @@ function App() {
     const first = active[0];
     const late = first && behindOf(first.s);
     const text = !first ? 'A few pages a day adds up. Pick up where you left off.'
-      : late ? `You're ${late.days} day${late.days === 1 ? '' : 's'} behind on ${first.plan.title}. Read pages ${late.from}–${late.to} to catch up.`
-      : (first.plan.goalType === 'time' ? `Read ${first.plan.minutes} minutes of ${first.plan.title}` : `Read pages ${first.plan.from}–${first.plan.to} of ${first.plan.title}`) + (active.length > 1 ? `, plus ${active.length - 1} more book${active.length > 2 ? 's' : ''}.` : ' today.');
+      : late ? `You\u2019re ${plural(late.days, 'day')} behind on ${first.plan.title}. Read pages ${late.from}–${late.to} to catch up.`
+      : (first.plan.goalType === 'time' ? `Read ${first.plan.minutes} minutes of ${first.plan.title}` : `Read pages ${first.plan.from}–${first.plan.to} of ${first.plan.title}`) + (active.length > 1 ? `, plus ${plural(active.length - 1, 'more book', 'more books')}.` : ' today.');
     const done = [...doneSet(ctx)].sort();
     Platform.setReminder({ on: !!n.on && (active.length > 0 || Lib.list().length > 0), time: n.time, rescueTime: n.rescueTime, rescue: !!n.rescue && streakCount(doneSet(ctx)) > 0, text,
       lastDone: done[done.length - 1] || '', quiet: q.on ? { from: q.from, to: q.to, days: Object.keys(q.days).filter(d => q.days[d]) } : null });
     // the covers of the books being read (plans first), for the top-right of the widget
     const reading = [...active.map(b => b.entry), ...freeBooks(ctx, new Set(active.map(b => b.entry.id))).map(b => b.entry)].slice(0, 3);
     Platform.setWidget({ days: done.slice(-400), book: first ? first.plan.title : '', covers: reading.map(e => ({ id: e.id, title: e.title || '', paper: !!e.paper })) });
-  }, [ctx.notify, ctx.quiet, ctx.doneDates, ctx.bookId, ctx.days, ctx.doneDays, ctx.finishedAt, ctx.paused, ctx.planDraft]);
+  }, [ctx.notify, ctx.quiet, ctx.doneDates, ctx.bookId, ctx.days, ctx.doneDays, ctx.finishedAt, ctx.paused, ctx.planDraft, ctx.restDays, ctx.planVer, ctx.planDays, ctx.skip, ctx.goalType, ctx.minutes, ctx.title]);
 
   // Tapping a reminder or the home-screen widget lands on Today
   window.__vpHome = () => {
-    if (!localStorage.getItem('vp_intro') || ONBOARD.includes(screen) && screen !== 'upload') return;
+    // first run, or in the middle of setting up a plan: stay where you are
+    if (!localStorage.getItem('vp_intro') || screen === 'intro' || screen === 'hello' || ctxRef.current.planDraft || !hasAnything()) return;
     if (modal) closeModal();
     if (screen !== 'today') navigate('today');
   };
@@ -191,6 +199,7 @@ function App() {
   window.__vpBack = () => {
     if (modal) { closeModal(); return true; }
     if (libSel) { setLibSel(null); return true; }
+    if (screen === 'reader' && window.__vpReaderBack && window.__vpReaderBack()) return true;
     if (PUSHED.includes(screen)) { bookBack(); return true; }
     if (['pace', 'scan', 'reminders', 'summary'].includes(screen)) { back(); return true; }
     if (screen === 'welcome') { navigate('today'); return true; }
@@ -207,15 +216,15 @@ function App() {
       case 'reminders': return <RemindersScreen ctx={ctx} update={update} go={go} back={back} onboarding={!!ctx.planDraft} />;
       case 'summary':  return <SummaryScreen ctx={ctx} update={update} go={go} back={back} />;
       case 'welcome':  return <WelcomeScreen ctx={ctx} go={(s) => { prevRef.current = 'today'; navigate(s); }} hostRef={confettiRef} />;
-      case 'upload':   return <UploadScreen go={go} startBook={startBook} openBook={openBook} onClose={hasAnything() ? back : null} />;
+      case 'upload':   return <UploadScreen go={go} startBook={startBook} openBook={openBook} onClose={hasAnything() ? back : null} onSkip={() => { try { localStorage.setItem('vp_skip_add', '1'); } catch (e) {} navigate('today'); }} />;
       case 'scan':     return <ScanScreen go={go} back={back} ctx={ctx} startBook={startBook} />;
       case 'pace':     return <PaceScreen go={go} back={back} ctx={ctx} update={update} openModal={openModal} closeModal={closeModal} account={account} />;
-      case 'today':    return <TodayScreen go={go} hostRef={confettiRef} ctx={ctx} update={update} account={account} openBook={openBook} />;
+      case 'today':    return <TodayScreen go={go} ctx={ctx} account={account} openBook={openBook} />;
 
       case 'progress': return <ProgressScreen ctx={ctx} go={go} update={update} openModal={openModal} closeModal={closeModal} />;
-      case 'streak':   return <StreakScreen ctx={ctx} onBack={bookBack} />;
+      case 'streak':   return <StreakScreen ctx={ctx} update={update} onBack={bookBack} account={account} />;
       case 'library':  return <LibraryScreen go={go} ctx={ctx} update={update} openBook={openBook} forget={forget} openModal={openModal} closeModal={closeModal} sel={libSel} setSel={setLibSel} />;
-      case 'notes':    return <NotesScreen ctx={ctx} openBook={openBook} />;
+      case 'notes':    return <NotesScreen ctx={ctx} update={update} openBook={openBook} openModal={openModal} closeModal={closeModal} />;
       case 'you':      return <YouScreen go={go} theme={themeMode} setTheme={setThemeMode} openModal={openModal} closeModal={closeModal} account={account} setAccount={setAccount} ctx={ctx} update={update} />;
       case 'book':     return <PlanScreen key={(ctx.bookId || 's') + ':' + (ctx.planVer || 0)} openModal={openModal} closeModal={closeModal} ctx={ctx} update={update} go={go} restart={restart} hostRef={confettiRef} onBack={bookBack} planBook={planBook} onRemoved={() => { forget(); navigate(TABS.includes(prevRef.current) ? prevRef.current : 'library'); }} />;
       case 'reader':   return <ReaderScreen key={ctx.bookId || 'r'} ctx={ctx} update={update} hostRef={confettiRef} onBack={bookBack} />;
@@ -245,9 +254,17 @@ function App() {
       {/* add a book: floating action button on Today and Library */}
       {(screen === 'today' || screen === 'library') && !modal && !libSel && (
 
-        <button onClick={() => go('upload')} aria-label="Add a book" style={{ position: 'fixed', right: 20, bottom: 'calc(var(--sab) + 86px)', zIndex: 50, width: 58, height: 58, borderRadius: 999, border: 'none', cursor: 'pointer', background: 'var(--ink)', color: 'var(--cream)', display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'pop .3s cubic-bezier(.2,1.3,.4,1)' }}>
+        <button onClick={() => go('upload')} aria-label="Add a book" style={{ position: 'fixed', right: 20, bottom: toast ? 'calc(var(--sab) + 150px)' : 'calc(var(--sab) + 86px)', transition: 'bottom .22s cubic-bezier(.2,.8,.2,1)', zIndex: 50, width: 58, height: 58, borderRadius: 999, border: 'none', cursor: 'pointer', background: 'var(--ink)', color: 'var(--cream)', display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'pop .3s cubic-bezier(.2,1.3,.4,1)' }}>
           <Icon name="plus" size={24} weight="bold" />
         </button>
+      )}
+      {toast && (
+        <div key={toast.k} role="status" style={{ position: 'fixed', left: 16, right: 16, bottom: showTabs ? 'calc(var(--sab) + 84px)' : 'calc(var(--sab) + 20px)', zIndex: 60, display: 'flex', alignItems: 'center', gap: 10,
+          padding: toast.action ? '8px 8px 8px 14px' : '12px 16px', borderRadius: 16, background: 'var(--ink)', color: 'var(--cream)', boxShadow: 'var(--shadow-float)', animation: 'fadeUp .22s cubic-bezier(.2,.8,.2,1)', maxWidth: 520, margin: '0 auto' }}>
+          {toast.icon && <Icon name={toast.icon} size={18} style={{ color: toast.icon === 'starOn' ? 'var(--sage)' : 'var(--cream)', flexShrink: 0 }} />}
+          <span style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 14 }}>{toast.text}</span>
+          {toast.action && <button onClick={() => { clearTimeout(toastT.current); setToast(null); toast.action.fn(); }} style={{ height: 32, padding: '0 14px', borderRadius: 999, border: 'none', background: 'var(--cream)', color: 'var(--ink)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13, cursor: 'pointer', flexShrink: 0 }}>{toast.action.label}</button>}
+        </div>
       )}
       {splash && <AppSplash onDone={() => setSplash(false)} />}
       {/* confetti overlay */}

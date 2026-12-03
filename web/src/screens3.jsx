@@ -13,6 +13,13 @@ const withCh = (s, ch) => ch ? `${s} · ${ch}` : s;
 
 function PlanScreen({ ctx, update, go, restart, hostRef, onBack, openModal, closeModal, planBook, onRemoved }) {
   const openChs = useChapters();
+  useLib(); // the star follows the library entry
+  const fav = isFav(ctx.bookId);
+  const toggleFav = () => {
+    const id = ctx.bookId, was = fav;
+    setFav(id, !was); Platform.vibrate([10]);
+    Platform.toast(was ? 'Removed from favorites' : 'Added to favorites', { icon: was ? 'star' : 'starOn', action: { label: 'Undo', fn: () => setFav(id, was) } });
+  };
   React.useEffect(() => { if (ctx.hasPdf && ctx.bookId && PdfStore.id !== ctx.bookId) PdfStore.openId(ctx.bookId).catch(() => {}); }, [ctx.bookId]);
   const [menu, setMenu] = React.useState(false);
   const entry = (ctx.bookId && Lib.get(ctx.bookId)) || { id: ctx.bookId, title: ctx.title, paper: !ctx.hasPdf };
@@ -30,12 +37,13 @@ function PlanScreen({ ctx, update, go, restart, hostRef, onBack, openModal, clos
     ['close', 'Delete plan', 'Read on without a plan', () => sheet(<DeletePlanSheet ctx={ctx} update={update} close={closeModal} />)],
     ['trash', 'Remove from library', null, remove],
   ] : [
-    ['target', 'Create a reading plan', 'A few pages a day', () => { setMenu(false); planBook(); }],
+    ['target', 'Create a plan', 'A few pages a day', () => { setMenu(false); planBook(); }],
     ['trash', 'Remove from library', null, remove],
   ];
   return (
     <div style={{ minHeight: '100%', paddingBottom: 40, boxSizing: 'border-box', position: 'relative' }}>
       {onBack && <button onClick={onBack} aria-label="Back" style={{ ...floatBtn, left: 18 }}><Icon name="arrowLeft" size={20} /></button>}
+      {ctx.bookId && <button onClick={toggleFav} aria-label={fav ? 'Remove from favorites' : 'Add to favorites'} aria-pressed={fav} style={{ ...floatBtn, right: 66, color: fav ? 'var(--sage)' : 'var(--ink)' }}><Icon name={fav ? 'starOn' : 'star'} size={20} /></button>}
       <button onClick={() => setMenu(m => !m)} aria-label="Quick actions" style={{ ...floatBtn, right: 18, background: menu ? 'var(--ink)' : floatBtn.background, color: menu ? 'var(--cream)' : 'var(--ink)' }}><Icon name="more" size={20} /></button>
       {menu && <>
         <div onClick={() => setMenu(false)} style={{ position: 'fixed', inset: 0, zIndex: 6 }} />
@@ -51,7 +59,9 @@ function PlanScreen({ ctx, update, go, restart, hostRef, onBack, openModal, clos
           ))}
         </div>
       </>}
-      {planned ? <PlanBody ctx={ctx} update={update} go={go} restart={restart} hostRef={hostRef} chs={chs} openModal={openModal} closeModal={closeModal} />
+      {planned ? <PlanBody ctx={ctx} update={update} go={go} restart={restart} hostRef={hostRef} chs={chs} openModal={openModal} closeModal={closeModal}
+          onEdit={() => sheet(<EditPlanSheet ctx={ctx} update={update} close={closeModal} />)}
+          onReset={() => sheet(<ResetSheet ctx={ctx} update={update} close={closeModal} onNewPlan={() => { closeModal(); planBook(); }} />)} />
         : <NoPlanBody ctx={ctx} go={go} update={update} chs={chs} planBook={planBook} />}
     </div>
   );
@@ -65,7 +75,7 @@ function PlanBookmarks({ ctx, chs, go }) {
   if (!ctx.hasPdf) return null;
   return (
     <div style={{ marginTop: 8 }}>
-      <SectionHead title="Bookmarks" action={marks.length > 4 ? (all ? 'Show less' : `All ${marks.length}`) : marks.length ? `${marks.length}` : null} onAction={() => setAll(a => !a)} />
+      <SectionHead title="Bookmarks" action={marks.length > 4 ? (all ? 'Show less' : 'See all') : null} onAction={() => setAll(a => !a)} />
       {marks.length === 0
         ? <div style={{ padding: '14px 16px', borderRadius: 16, background: 'var(--fill)', fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)' }}>Tap the bookmark in the reader to save a page here.</div>
         : <BookmarkList pages={all ? marks : marks.slice(0, 4)} chs={chs} highlights={ctx.highlights || []} onOpen={p => go('reader', { page: p })} />}
@@ -73,7 +83,7 @@ function PlanBookmarks({ ctx, chs, go }) {
   );
 }
 
-function PlanBody({ ctx, update, go, restart, hostRef, chs, openModal, closeModal }) {
+function PlanBody({ ctx, update, go, restart, hostRef, chs, openModal, closeModal, onEdit, onReset }) {
   const N = ctx.days || 1;
   const rest = restDaysOf(ctx);
   // everything below derives from ctx (planSchedule), so it updates as soon as you read anywhere
@@ -94,9 +104,6 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs, openModal, closeModa
   // pages read on the focused day: ticked pages for a PDF; for a paper book, the pages logged for that day (saved)
   const microRead = focus < 0 ? 0 : ctx.hasPdf ? readInRange(ctx, ranges[focus][0], ranges[focus][1]) : paperLogged(ctx, focus);
   const [banner, setBanner] = React.useState(false);
-  const [expanded, setExpanded] = React.useState(null);
-  const [more, setMore] = React.useState(false);
-  const [view, setView] = React.useState('upcoming'); // reading outline: 'upcoming' | 'done' | 'all'
   const savePD = (patch) => update({ planDays: { ver: ctx.planVer || 0, counts, skipped: skippedIdx, ...patch } });
 
   // dates: finished days show the day they were finished; the focused day is today (tomorrow once today is done)
@@ -117,7 +124,6 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs, openModal, closeModa
     if (hostRef.current) fireConfetti(hostRef.current);
   };
 
-  const [toast, setToast] = React.useState(null); // { prev: { planDays, doneDays }, text }
   // move the pages of skipped days onto the days still to come
   const spread = (skipped, cs, from) => {
     const upcoming = cs.map((_, i) => i).filter(i => i >= from);
@@ -134,11 +140,10 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs, openModal, closeModa
     if (ctx.autoCatchUp) {
       const r = spread([focus], counts, focus + 1);
       update({ doneDays: focus + 1, planDays: { ver: ctx.planVer || 0, counts: r.counts, skipped: sk } });
-      setToast({ prev, text: r.n ? `${r.leftover} missed pages spread across ${r.n} day${r.n === 1 ? '' : 's'}` : 'No days left to spread pages over' });
-      setTimeout(() => setToast(null), 5000);
+      Platform.toast(r.n ? `${plural(r.leftover, 'missed page')} spread across ${plural(r.n, 'day')}` : 'No days left to spread pages over',
+        { icon: 'refresh', action: { label: 'Undo', fn: () => update({ planDays: prev.planDays, doneDays: prev.doneDays }) } });
     } else { update({ doneDays: focus + 1, planDays: { ver: ctx.planVer || 0, counts, skipped: sk } }); setBanner(true); }
   };
-  const undoSpread = () => { if (!toast) return; update({ planDays: toast.prev.planDays, doneDays: toast.prev.doneDays }); setToast(null); };
   const recalculate = () => {
     const pending = skippedIdx.filter(i => counts[i] > 0);
     savePD({ counts: spread(pending, counts, focus < 0 ? N : focus).counts });
@@ -150,20 +155,13 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs, openModal, closeModa
 
   const goal = focus >= 0 ? counts[focus] : 0;
   const microPct = goal ? Math.min(100, (microRead / goal) * 100) : 0;
-  const left = statuses.map((s, i) => i).filter(i => i > focus && statuses[i] === 'upcoming' && focus >= 0);
-  const past = statuses.map((s, i) => i).filter(i => statuses[i] === 'done' || statuses[i] === 'skipped');
-  const LIMIT = 10;
-  const outline = view === 'upcoming' ? left : view === 'done' ? [...past].reverse() : [...past, ...(focus >= 0 ? [focus] : []), ...left];
-  const shownDays = more ? outline : outline.slice(0, LIMIT);
 
   return (
     <>
       {/* the book first, then its reading stats */}
-      <BookHeader ctx={ctx} badge={ctx.paused ? 'Paused' : allDone ? 'Finished' : behind ? `${behind.days} day${behind.days === 1 ? '' : 's'} behind` : `${ctx.mode || 'Casual'} pace`} tone={behind && !ctx.paused ? 'behind' : null} stats={[
-        [null, `${doneCount}/${N}`, 'days done'],
-        [null, `${readPct}%`, 'read'],
-        [null, allDone ? 'Done' : fmtDate(dayDate(N - 1)).replace(/^\w+, /, ''), allDone ? 'finished' : 'finish date'],
-      ]} />
+      <PlanHeader ctx={ctx} done={doneCount} N={N} readPct={readPct} finish={dayDate(N - 1)} allDone={allDone} onEdit={onEdit} onReset={onReset}
+        badge={ctx.paused ? 'Paused' : allDone ? 'Finished' : behind ? `${plural(behind.days, 'day')} behind` : `${ctx.mode || 'Casual'} pace`}
+        tone={ctx.paused ? 'var(--ink-2)' : allDone ? 'var(--ok)' : behind ? 'var(--amber)' : 'var(--ink-2)'} />
 
       <div style={{ padding: '0 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         {ctx.paused && (
@@ -173,20 +171,13 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs, openModal, closeModa
             <button onClick={() => update({ paused: false, ...reanchor(ctx) })} style={{ height: 32, padding: '0 14px', borderRadius: 999, border: 'none', background: 'var(--ink)', color: 'var(--cream)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>Resume</button>
           </div>
         )}
-        {toast && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 16, background: 'var(--ink)', color: 'var(--cream)', animation: 'fadeUp .25s' }}>
-            <Icon name="refresh" size={18} />
-            <span style={{ flex: 1, fontFamily: 'var(--font-ui)', fontSize: 13.5, fontWeight: 500 }}>{toast.text}</span>
-            <button onClick={undoSpread} style={{ background: 'none', border: 'none', color: 'var(--cream)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13.5, cursor: 'pointer', textDecoration: 'underline' }}>Undo</button>
-          </div>
-        )}
         {banner && (
           <div style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '14px 16px', borderRadius: 16, background: 'var(--amber-soft)', border: '1px solid var(--amber-ring)', animation: 'fadeUp .35s' }}>
-            <div style={{ width: 36, height: 36, borderRadius: 12, background: 'var(--amber)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <div style={{ width: 36, height: 36, borderRadius: 999, background: 'var(--amber)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               <Icon name="refresh" size={20} />
             </div>
             <div style={{ flex: 1 }}>
-              <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 14, color: 'var(--ink)' }}>Yesterday got busy?</div>
+              <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 14, color: 'var(--ink)' }}>Missed today?</div>
               <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>Spread the missed pages across the rest of your plan.</div>
             </div>
             <button onClick={recalculate} style={{ padding: '8px 14px', borderRadius: 999, border: 'none', background: 'var(--ink)', color: 'var(--surface)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13.5, cursor: 'pointer', flexShrink: 0 }}>Recalculate</button>
@@ -199,7 +190,7 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs, openModal, closeModa
               <Icon name="check" size={32} weight="bold" />
             </div>
             <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 23, color: 'var(--ink)' }}>Book complete</div>
-            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 14.5, color: 'var(--ink-2)', margin: '6px 0 16px' }}>You read all {plan.reading} pages. That&rsquo;s a {streak}-day streak.</div>
+            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 14.5, color: 'var(--ink-2)', margin: '6px 0 16px' }}>You read {plan.reading === 1 ? 'the one page' : `all ${plan.reading} pages`}.{streak > 0 ? ` That\u2019s a ${streak}-day streak.` : ''}</div>
             <Button variant="soft" full icon="plus" onClick={restart}>Start a new book</Button>
           </Card>
         )}
@@ -225,44 +216,46 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs, openModal, closeModa
 
         <PlanBookmarks ctx={ctx} chs={chs} go={go} />
 
-        {(left.length > 0 || past.length > 0) && (
-          <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <SectionHead title="Reading outline" action={left.length ? `${left.length} day${left.length === 1 ? '' : 's'} left` : null} style={{ marginBottom: 2 }} />
-            {/* Upcoming / Done / All — same pill switch as the rest of the app */}
-            <div style={{ display: 'flex', padding: 4, borderRadius: 999, background: 'var(--fill)', border: '1px solid var(--line)' }}>
-              {[['upcoming', 'Upcoming', left.length], ['done', 'Done', past.length], ['all', 'All', N]].map(([k, l, n]) => (
-                <button key={k} onClick={() => { setView(k); setMore(false); }} style={{ flex: 1, height: 36, borderRadius: 999, border: 'none', cursor: 'pointer', fontFamily: 'var(--font-ui)', fontWeight: view === k ? 600 : 500, fontSize: 13.5,
-                  background: view === k ? 'var(--ink)' : 'transparent', color: view === k ? 'var(--cream)' : 'var(--ink-2)', transition: 'all .15s' }}>
-                  {l} <span style={{ opacity: 0.6, fontWeight: 500 }}>{n}</span>
-                </button>
-              ))}
-            </div>
-            <div key={view} style={{ display: 'flex', flexDirection: 'column', gap: 10, animation: 'fadeUp .22s cubic-bezier(.2,.8,.2,1)' }}>
-              {outline.length === 0 && <div style={{ padding: '14px 16px', borderRadius: 16, background: 'var(--fill)', fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)' }}>{view === 'done' ? 'Days you finish show up here.' : 'No days left after today.'}</div>}
-              {shownDays.map(i => statuses[i] === 'upcoming'
-                ? <UpcomingDay key={i} chs={chs} i={i} range={ranges[i]} count={counts[i]} date={dayDate(i)} open={expanded === i} onToggle={() => setExpanded(expanded === i ? null : i)} />
-                : <CompactDay key={i} i={i} st={statuses[i]} range={ranges[i]} date={dayDate(i)} />)}
-              {outline.length > LIMIT && (
-                <button onClick={() => setMore(m => !m)} style={outlineBtn}>
-                  {more ? 'Show less' : `Show ${outline.length - LIMIT} more day${outline.length - LIMIT === 1 ? '' : 's'}`}
-                  <Icon name="chevronDown" size={16} style={{ transform: more ? 'rotate(180deg)' : 'none' }} />
-                </button>
-              )}
-            </div>
-
-          </div>
-        )}
+        <ScheduleSection ctx={ctx} chs={chs} go={go} />
       </div>
     </>
   );
 }
+// A book with a plan: its pace (or state), the title, a ring of days done, and Edit plan / Reset
+function PlanHeader({ ctx, done, N, readPct, finish, allDone, badge, tone, onEdit, onReset }) {
+  const plan = planOf(ctx);
+  return (
+    <div style={{ padding: 'calc(var(--sat) + 60px) 20px 16px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 13.5, color: tone }}>{badge}</div>
+          <h1 style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 24, color: 'var(--ink)', margin: '4px 0 0', lineHeight: 1.15, letterSpacing: -0.4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>{ctx.title || 'Your book'}</h1>
+          {ctx.author && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ctx.author}</div>}
+        </div>
+        <Ring value={done / Math.max(1, N) * 100} size={74} stroke={6} color={allDone ? 'var(--ok)' : 'var(--sage)'}>
+          <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15, color: 'var(--ink)', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{done}/{N}</span>
+          <span style={{ fontFamily: 'var(--font-ui)', fontSize: 10.5, color: 'var(--ink-3)', marginTop: 2 }}>days</span>
+        </Ring>
+      </div>
+      <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)', marginTop: 8 }}>
+        {allDone ? `All ${plural(N, 'day')} done` : `Day ${Math.min(N, done + 1)} of ${N}`} &middot; {readPct}% read{!allDone && finish ? ` \u00b7 finishes ${fmtDate(finish)}` : ''}
+      </div>
+      {(onEdit || onReset) && !allDone && (
+        <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+          {onEdit && <Button size="sm" variant="soft" icon="edit" style={{ flex: 1, boxShadow: 'inset 0 0 0 1px var(--line)' }} onClick={onEdit}>Edit plan</Button>}
+          {onReset && <Button size="sm" variant="soft" icon="refresh" style={{ flex: 1, boxShadow: 'inset 0 0 0 1px var(--line)' }} onClick={onReset}>Reset</Button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // The book itself, at the top of its page: one card with the cover and details side by side (the
 // details fill the cover's height: status on top, title and author, then tags at the bottom), and the
 // reading stats under a hairline, split into three even columns.
 function BookHeader({ ctx, badge, tone: toneKey, stats = [] }) {
   const c = currentBook(ctx);
   const e = ctx.bookId ? Lib.get(ctx.bookId) : null;
-  const added = e && e.addedAt ? new Date(e.addedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : null;
   const CW = 84, CH = 126;
   const tag = (t) => <span key={t} style={{ display: 'inline-flex', alignItems: 'center', height: 22, padding: '0 8px', borderRadius: 999, background: 'var(--fill)', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 11.5, color: 'var(--ink-2)', whiteSpace: 'nowrap' }}>{t}</span>;
   const tone = toneKey === 'behind' ? ['var(--amber-soft)', 'var(--amber)'] : ctx.paused ? ['var(--fill)', 'var(--ink-2)'] : badge === 'Finished' ? ['var(--ok-soft)', 'var(--ok)'] : ['var(--sage-soft)', 'var(--sage)'];
@@ -278,7 +271,7 @@ function BookHeader({ ctx, badge, tone: toneKey, stats = [] }) {
               {ctx.author && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ctx.author}</div>}
             </div>
             <div style={{ display: 'flex', gap: 4, overflow: 'hidden' }}>
-              {tag(ctx.hasPdf ? 'PDF' : 'Paper book')}{tag(`${c.total} pages`)}
+              {tag(ctx.hasPdf ? 'PDF' : 'Paper book')}{tag(plural(c.total, 'page'))}
             </div>
           </div>
         </div>
@@ -296,10 +289,7 @@ function BookHeader({ ctx, badge, tone: toneKey, stats = [] }) {
     </div>
   );
 }
-const BookStats = () => null; // stats now live inside BookHeader
 
-const outlineBtn = { height: 44,
- borderRadius: 999, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13.5, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 };
 
 // A book you're reading without a plan: how far you are and what you read today. No daily target;
 // the pages still count toward the streak and stats. A plan can be added any time.
@@ -332,7 +322,7 @@ function NoPlanBody({ ctx, go, update, chs, planBook }) {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, margin: '14px 0' }}>
             {[[today, today === 1 ? 'page today' : 'pages today', 'pages'], [mins, 'min today', 'clock']].map(([v, l, ic]) => (
-              <div key={l} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 14, background: v ? 'var(--ok-soft)' : 'var(--fill)' }}>
+              <div key={l} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '10px 12px', borderRadius: 14, background: v ? 'var(--ok-soft)' : 'var(--fill)' }}>
                 <Icon name={ic} size={18} style={{ color: v ? 'var(--ok)' : 'var(--ink-3)' }} />
                 <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 16, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>{v}</span>
                 <span style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)' }}>{l}</span>
@@ -350,7 +340,7 @@ function NoPlanBody({ ctx, go, update, chs, planBook }) {
               ))}
             </div>
           </>}
-          <Button full variant={ctx.hasPdf ? 'soft' : 'primary'} icon="target" onClick={planBook} style={{ marginTop: ctx.hasPdf ? 8 : 0 }}>Create a reading plan</Button>
+          <Button full variant={ctx.hasPdf ? 'soft' : 'primary'} icon="target" onClick={planBook} style={{ marginTop: ctx.hasPdf ? 8 : 0 }}>Create a plan</Button>
         </Card>
         <PlanBookmarks ctx={ctx} chs={chs} go={go} />
       </div>
@@ -422,7 +412,7 @@ function RemoveBookSheet({ entry, entries, close, onRemoved }) {
 }
 
 // Delete a book's plan. The book stays; its reading can be kept (read on without a plan) or cleared.
-const PLAN_FIELDS = ['days', 'ppd', 'doneDays', 'goalType', 'chPerDay', 'minutes', 'mode', 'restDays', 'catchUp', 'planStart', 'planDays', 'dayDates', 'paused', 'planStartDate', 'planAnchor', 'paperDay', 'time', 'remindOn'];
+const PLAN_FIELDS = ['days', 'ppd', 'doneDays', 'goalType', 'chPerDay', 'minutes', 'mode', 'restDays', 'catchUp', 'planStart', 'planDays', 'dayDates', 'paused', 'planStartDate', 'planAnchor', 'planBy', 'paperDay', 'time', 'remindOn'];
 function DeletePlanSheet({ ctx, update, close }) {
   const [what, setWhat] = React.useState('keep');
   const run = () => {
@@ -458,7 +448,7 @@ function RecalibrateSheet({ ctx, update, close }) {
   const diff = Math.round((finish - curFinish) / 864e5);
   const ppd = Math.ceil(left / days);
   const onDate = (v) => { if (!v) return; const [y, m, d] = v.split('-').map(Number); setDays(Math.max(1, Math.min(left, readingDaysUntil(new Date(y, m - 1, d), rest) + 1))); };
-  const save = () => { update({ planStart: ri, doneDays: 0, days, ppd, goalType: plan.goalType === 'time' ? 'time' : 'pages', restDays: rest, dayDates: {}, planDays: null, mode: 'Custom', planVer: (ctx.planVer || 0) + 1, planAnchor: { date: dayISO(TODAY), done: 0 } }); close(); };
+  const save = () => { update({ planStart: ri, doneDays: 0, days, ppd, goalType: plan.goalType === 'time' ? 'time' : 'pages', restDays: rest, dayDates: {}, planDays: null, mode: 'Custom', planVer: (ctx.planVer || 0) + 1, planAnchor: { date: dayISO(TODAY), done: 0 }, planBy: isoDate(finish) }); close(); };
   return (
     <BottomSheet>
       <SheetHeader icon="calendar" title="Change finish date" sub="Re-plan the rest of the book from where you are" />
@@ -515,7 +505,7 @@ function BehindCard({ b, fin, onRead, onAdjust }) {
         </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', marginTop: 14, padding: '10px 0', borderRadius: 14, background: 'var(--surface)', border: '1px solid var(--line)' }}>
-        {[[`p. ${b.from}–${b.to}`, `${b.pages} pages to catch up`], [shortDate(fin.late), fin.daysLeft > 0 ? `finish, not ${shortDate(fin.planned)}` : 'finish at this pace']].map(([v, l], i) => (
+        {[[`p. ${b.from}–${b.to}`, `${plural(b.pages, 'page')} to catch up`], [shortDate(fin.late), fin.daysLeft > 0 ? `finish, not ${shortDate(fin.planned)}` : 'finish at this pace']].map(([v, l], i) => (
           <div key={i} style={{ textAlign: 'center', borderLeft: i ? '1px solid var(--line)' : 'none', padding: '0 6px', minWidth: 0 }}>
             <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15.5, color: 'var(--ink)', letterSpacing: -0.2, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{v}</div>
             <div style={{ fontFamily: 'var(--font-ui)', fontSize: 11.5, color: 'var(--ink-2)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l}</div>
@@ -529,7 +519,7 @@ function BehindCard({ b, fin, onRead, onAdjust }) {
     </div>
   );
 }
-const amberBtn = { height: 40, padding: '0 12px', borderRadius: 999, border: '1.5px solid var(--line)', background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13.5, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, whiteSpace: 'nowrap' };
+const amberBtn = { height: 40, padding: '0 12px', borderRadius: 999, border: '1.5px solid var(--line)', background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13.5, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, whiteSpace: 'nowrap' };
 
 // Behind: spread the missed pages over the days left (same finish date), or move the finish date
 // back by the missed days (same pages a day). Either way the plan is back on track from today.
@@ -547,16 +537,16 @@ function CatchUpSheet({ ctx, b, update, close }) {
       const pd = ctx.planDays && ctx.planDays.ver === (ctx.planVer || 0) ? ctx.planDays : {};
       const counts = [...sched.slice(0, done).map(d => d.count), ...Array.from({ length: R }, (_, i) => base + (i < rem ? 1 : 0))];
       update({ days: done + R, ppd: Math.ceil(left / R), planDays: { ver: ctx.planVer || 0, counts, skipped: (pd.skipped || []).filter(i => i < done) }, ...reanchor(ctx) });
-      Platform.toast(`About ${then} pages a day now`);
-    } else { update(reanchor(ctx)); Platform.toast(`Finish date moved to ${shortDate(fin.late)}`); }
+      Platform.toast(`About ${plural(then, 'page')} a day now`);
+    } else { update({ ...reanchor(ctx), ...(ctx.planBy ? { planBy: isoDate(fin.late) } : {}) }); Platform.toast(`Finish date moved to ${shortDate(fin.late)}`); }
     close();
   };
   const opts = [
-    canSpread && ['spread', 'Spread the missed pages', `Keep your finish date (${shortDate(fin.planned)}). About ${then} pages a day instead of ${now}.`],
+    canSpread && ['spread', 'Spread the missed pages', `Keep your finish date (${shortDate(fin.planned)}). About ${plural(then, 'page')} a day instead of ${now}.`],
     ['move', 'Move my finish date', `Same pages a day. You finish ${shortDate(fin.late)} instead of ${fin.daysLeft > 0 ? shortDate(fin.planned) : 'on time'}.`],
   ].filter(Boolean);
   return (
-    <ChoicePopup icon="calendar" title="Get back on track" sub={`${b.days} reading day${b.days === 1 ? '' : 's'} behind · ${b.pages} pages to catch up`}
+    <ChoicePopup icon="calendar" title="Get back on track" sub={`${plural(b.days, 'reading day')} behind · ${plural(b.pages, 'page')} to catch up`}
       options={opts} value={pick} onChange={setPick} note={canSpread ? null : ctx.goalType === 'chapters' ? 'Chapter plans keep whole chapters, so the finish date moves.' : 'No reading days are left before your finish date.'}
       action="Update plan" onAction={run} onCancel={close} calm />
   );
@@ -576,20 +566,20 @@ function HeroDay({ ahead, hasPdf, chs, i, N, goal, range, date, isTime, minutes,
         <span style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)' }}>{fmtDate(date)}</span>
       </div>
 
-      <div style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 28, color: 'var(--ink)', lineHeight: 1.05, letterSpacing: -0.6 }}>
-        {isTime ? `Read ${minutes} minutes` : chapterGoal && ch ? ch : `Read ${goal} page${goal === 1 ? "" : "s"}`}
+      <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 22, color: 'var(--ink)', lineHeight: 1.15, letterSpacing: -0.4 }}>
+        {isTime ? `Read ${minutes} minutes` : chapterGoal && ch ? ch : `Read ${plural(goal, 'page')}`}
       </div>
-      <div style={{ fontFamily: 'var(--font-ui)', fontSize: 14.5, color: 'var(--ink-2)', marginTop: 4 }}>
-        {withCh(`Pages ${range[0]}–${range[1]}`, chaptersFor(range[0], range[1], chs))}
+      <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)', marginTop: 4 }}>
+        {withCh(`Pages ${range[0]}–${range[1]}`, ch)}
       </div>
 
       {/* micro progress */}
       <div style={{ marginTop: 16, marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-          <span style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', fontWeight: 600 }}>{microRead} of {goal} page{goal === 1 ? '' : 's'} {hasPdf ? 'ticked as read' : 'read'}</span>
-          <span style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--sage-deep)', fontWeight: 600 }}>{Math.round(microPct)}%</span>
+          <span style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', fontWeight: 600 }}>{microRead} of {plural(goal, 'page')} read</span>
+          <span style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--sage)', fontWeight: 600 }}>{Math.round(microPct)}%</span>
         </div>
-        <ProgressBar value={microPct} height={9} />
+        <ProgressBar value={microPct} height={6} />
         {!hasPdf && <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           {[5, 10].map(p => (
             <button key={p} onClick={() => onAdd(p)} style={{ flex: 1, height: 38, borderRadius: 999, border: '1px solid var(--line)', background: 'var(--fill)', color: 'var(--ink)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
@@ -599,11 +589,9 @@ function HeroDay({ ahead, hasPdf, chs, i, N, goal, range, date, isTime, minutes,
         </div>}
       </div>
 
-      {onRead && <Button full icon="book" onClick={onRead}>{ahead ? 'Read ahead' : 'Start reading'}</Button>}
-      <Button full variant={onRead ? "soft" : "primary"} icon="check" onClick={onComplete} style={{ marginTop: onRead ? 8 : 0 }}>{ahead ? `Mark Day ${i + 1} complete too` : 'Mark today complete'}</Button>
-      {!ahead && <button onClick={onSkip} style={{ width: '100%', marginTop: 10, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 14, color: 'var(--ink-3)' }}>
-        I missed today
-      </button>}
+      {onRead && <Button full variant={ahead ? 'primary' : 'accent'} icon="book" onClick={onRead}>{ahead ? 'Read ahead' : 'Start reading'}</Button>}
+      <Button full variant={onRead ? 'outline' : 'primary'} icon="check" onClick={onComplete} style={{ marginTop: onRead ? 8 : 0 }}>{ahead ? `Mark Day ${i + 1} complete too` : 'Mark today complete'}</Button>
+      {!ahead && <TextBtn onClick={onSkip} style={{ width: '100%', marginTop: 6, color: 'var(--ink-3)' }}>I missed today</TextBtn>}
     </Card>
   );
 }
@@ -617,7 +605,7 @@ function BookmarkList({ pages, chs, highlights = [], onOpen, title }) {
         const notes = highlights.filter(h => h.page === p).length;
         return (
           <button key={p} onClick={() => onOpen(p)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', background: 'none', border: 'none', borderBottom: k < arr.length - 1 ? '1px solid var(--line)' : 'none', cursor: 'pointer', textAlign: 'left' }}>
-            <div style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--sage-soft)', color: 'var(--sage)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon name="bookmarkOn" size={18} /></div>
+            <div style={{ width: 34, height: 34, borderRadius: 999, background: 'var(--sage-soft)', color: 'var(--sage)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon name="bookmarkOn" size={18} /></div>
             <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-ui)' }}>
               <div style={{ fontWeight: 600, fontSize: 14.5, color: 'var(--ink)' }}>{title ? `${title} · ` : ''}Page {p}</div>
               {(ch || notes > 0) && <div style={{ fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[ch, notes ? `${notes} note${notes === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}</div>}
@@ -626,47 +614,6 @@ function BookmarkList({ pages, chs, highlights = [], onOpen, title }) {
           </button>
         );
       })}
-    </div>
-  );
-}
-
-function CompactDay({ i, st, range, date }) {
-  const done = st === 'done';
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderRadius: 16, background: 'var(--surface)', border: '1px solid var(--line)', opacity: done ? 1 : 0.66 }}>
-      <div style={{ width: 30, height: 30, borderRadius: 999, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: done ? 'var(--ink)' : 'var(--fill)', color: done ? 'var(--cream)' : 'var(--ink-3)' }}>
-        {done ? <Icon name="check" size={18} weight="bold" /> : <Icon name="close" size={16} weight="bold" />}
-      </div>
-      <div style={{ flex: 1 }}>
-        <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 14.5, color: 'var(--ink)' }}>Day {i + 1} &middot; {done ? 'Completed' : 'Skipped'}</div>
-        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2, textDecoration: done ? 'none' : 'line-through' }}>
-          {range[1] >= range[0] ? `Pages ${range[0]}\u2013${range[1]}` : 'Moved to later days'}
-        </div>
-      </div>
-      <span style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)' }}>{MONTHS[date.getMonth()]} {date.getDate()}</span>
-    </div>
-  );
-}
-
-function UpcomingDay({ chs, i, range, count, date, open, onToggle }) {
-  return (
-    <div style={{ borderRadius: 16, background: 'var(--surface)', border: '1px solid var(--line)', overflow: 'hidden' }}>
-      <button onClick={onToggle} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
-        <div style={{ width: 30, height: 30, borderRadius: 999, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--fill)', color: 'var(--ink)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13 }}>{i + 1}</div>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 14.5, color: 'var(--ink)' }}>Day {i + 1} &middot; {count} pages</div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2 }}>Pages {range[0]}&ndash;{range[1]} &middot; {fmtDate(date)}</div>
-        </div>
-        <div style={{ color: 'var(--ink-3)', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}><Icon name="chevronDown" size={18} /></div>
-      </button>
-      {open && (
-        <div style={{ padding: '0 16px 14px', animation: 'fadeUp .25s' }}>
-          <div style={{ height: 1, background: 'var(--line)', marginBottom: 12 }} />
-          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, color: 'var(--ink-2)', lineHeight: 1.4 }}>
-            {chaptersFor(range[0], range[1], chs) ? `${chaptersFor(range[0], range[1], chs)} · ${count} pages, p. ${range[0]}–${range[1]}.` : `${count} pages from p. ${range[0]} to p. ${range[1]}.`}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -680,11 +627,13 @@ function EditPlanSheet({ ctx, update, close }) {
   const [days, setDays] = React.useState(Math.max(1, Math.min(left, Math.ceil(left / plan.ppd))));
   const [ppd, setPpd] = React.useState(plan.ppd);
   const [mins, setMins] = React.useState(plan.minutes);
-  const [rest, setRest] = React.useState(() => restDaysOf(ctx));
-  const ppdN = basis === 'days' ? Math.ceil(left / days) : basis === 'pages' ? ppd : Math.max(1, Math.round(mins * PAGES_PER_HOUR / 60));
+  const [rest, setRestRaw] = React.useState(() => restDaysOf(ctx));
+  const ppdN = basis === 'days' ? Math.ceil(left / days) : basis === 'pages' ? ppd : Math.max(1, Math.round(mins * (readingPace(ctx).pph || PAGES_PER_HOUR) / 60));
   const daysN = basis === 'days' ? days : Math.max(1, Math.ceil(left / ppdN));
   const finish = addReadingDays(TODAY, Math.max(0, daysN - 1), rest);
-  const save = () => { update({ planStart: ri, doneDays: 0, days: daysN, ppd: ppdN, goalType: basis === 'time' ? 'time' : 'pages', minutes: mins, restDays: rest, dayDates: {}, mode: 'Custom', planVer: (ctx.planVer || 0) + 1, planAnchor: { date: dayISO(TODAY), done: 0 } }); close(); };
+  // by days left, the finish date is the target: new rest days change the pages a day, not the date
+  const setRest = (r) => { if (basis === 'days') setDays(Math.max(1, Math.min(left, readingDaysFrom(dayISO(TODAY), finish, r)))); setRestRaw(r); };
+  const save = () => { update({ planStart: ri, doneDays: 0, days: daysN, ppd: ppdN, goalType: basis === 'time' ? 'time' : 'pages', minutes: mins, restDays: rest, dayDates: {}, mode: 'Custom', planVer: (ctx.planVer || 0) + 1, planAnchor: { date: dayISO(TODAY), done: 0 }, planBy: basis === 'days' ? isoDate(finish) : undefined }); close(); };
   const stat = (n, l) => <div style={{ flex: 1 }}><div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 18, color: 'var(--ink)', letterSpacing: -0.3 }}>{n}</div><div style={{ fontFamily: 'var(--font-ui)', fontSize: 11.5, color: 'var(--ink-2)', marginTop: 2 }}>{l}</div></div>;
   return (
     <BottomSheet>
@@ -694,20 +643,16 @@ function EditPlanSheet({ ctx, update, close }) {
         {stat(left, 'Pages left')}
         {stat(`${plan.doneDays}/${plan.days}`, 'Days done')}
       </div>
-      <div style={{ display: 'flex', padding: 4, borderRadius: 999, background: 'var(--fill)', marginBottom: 14 }}>
-        {[['days', 'Days left'], ['pages', 'Pages a day'], ['time', 'Time a day']].map(([k, l]) => (
-          <button key={k} onClick={() => setBasis(k)} style={{ flex: 1, height: 34, borderRadius: 999, border: 'none', cursor: 'pointer', fontFamily: 'var(--font-ui)', fontWeight: basis === k ? 600 : 500, fontSize: 13, background: basis === k ? 'var(--ink)' : 'transparent', color: basis === k ? 'var(--cream)' : 'var(--ink-2)' }}>{l}</button>
-        ))}
-      </div>
+      <Segmented value={basis} onChange={setBasis} style={{ marginBottom: 14 }} options={[['days', 'Days left'], ['pages', 'Pages a day'], ['time', 'Time a day']]} />
       {basis === 'days' && <><NumField value={days} onChange={setDays} min={1} max={Math.min(365, left)} suffix={days === 1 ? 'day' : 'days'} /><MaxDaysNote pages={left} left at={days >= Math.min(365, left)} /></>}
-      {basis === 'pages' && <NumField value={ppd} onChange={setPpd} min={1} max={left} suffix="pages" />}
+      {basis === 'pages' && <NumField value={ppd} onChange={setPpd} min={1} max={left} suffix={ppd === 1 ? 'page' : 'pages'} />}
       {basis === 'time' && <NumField value={mins} onChange={setMins} min={5} max={240} suffix="min" />}
       <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 15, color: 'var(--ink)', margin: '16px 2px 8px' }}>Rest days</div>
       <RestDaysPicker value={rest} onChange={setRest} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, background: 'var(--sage)', color: '#fff', margin: '12px 0 16px' }}>
         <Icon name="target" size={24} />
         <div style={{ flex: 1, fontFamily: 'var(--font-ui)' }}>
-          <div style={{ fontSize: 12.5, opacity: 0.85 }}>{basis === 'time' ? `${mins} min (~${ppdN} pages)` : `${ppdN} page${ppdN === 1 ? '' : 's'}`} a day &middot; {daysN} days</div>
+          <div style={{ fontSize: 12.5, opacity: 0.85 }}>{basis === 'time' ? `${mins} min (~${ppdN} pages)` : plural(ppdN, 'page')} a day &middot; {plural(daysN, 'day')}</div>
           <div style={{ fontWeight: 600, fontSize: 17, marginTop: 2 }}>Done by {fmtDate(finish)}</div>
         </div>
       </div>
@@ -727,7 +672,7 @@ function ResetSheet({ ctx, update, close, onNewPlan }) {
   const actions = [
     ['progress', 'refresh', 'Start the book again', `Back to page ${first}, plan restarts at day 1`, () => update({ planStart: 0, doneDays: 0, page: first, dayDates: {}, planVer: (ctx.planVer || 0) + 1, planAnchor: { date: dayISO(TODAY), done: 0 } })],
     ['skips', 'pages', 'Reset skipped pages', ns ? `${ns} page${ns === 1 ? '' : 's'} will count as reading again` : 'No pages skipped', () => update({ skip: [], planVer: (ctx.planVer || 0) + 1 }), !ns],
-    ['marks', 'bookmark', 'Clear bookmarks & notes', nb + nh ? `${nb} bookmark${nb === 1 ? '' : 's'}, ${nh} highlight${nh === 1 ? '' : 's'}` : 'Nothing saved yet', () => update({ bookmarks: [], highlights: [] }), !(nb + nh)],
+    ['marks', 'bookmark', 'Clear bookmarks & highlights', nb + nh ? `${plural(nb, 'bookmark')}, ${plural(nh, 'highlight')}` : 'Nothing saved yet', () => update({ bookmarks: [], highlights: [] }), !(nb + nh)],
     ['display', 'sliders', 'Reset reader display', 'Zoom 100%, light pages, continuous scrolling', () => update({ readerZoom: 1, pageLook: 'light', scrollMode: 'vertical', vSnap: false })],
   ];
   const tap = (a) => { if (a[5]) return; if (armed !== a[0]) { setArmed(a[0]); return; } a[4](); setArmed(null); setDone(a[0]); setTimeout(() => setDone(null), 1600); };
@@ -749,7 +694,7 @@ function ResetSheet({ ctx, update, close, onNewPlan }) {
         })}
       </div>
       <Button variant="soft" full icon="sliders" onClick={onNewPlan}>Set up a new plan</Button>
-      <div style={{ marginTop: 10 }}><Button full onClick={close}>Close</Button></div>
+      <div style={{ marginTop: 10 }}><Button full variant="soft" onClick={close}>Close</Button></div>
     </BottomSheet>
   );
 }

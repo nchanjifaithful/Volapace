@@ -142,12 +142,15 @@ function rangeStats(ctx, range) {
 
 // % of days in each month this year on which the goal was met (null for future months)
 function monthsMet(ctx) {
+  // months before you started are empty too (null), not 0%; the first month counts from your first day
   const set = doneSet(ctx), y = TODAY.getFullYear();
+  const f = firstActiveDay(ctx), start = f ? new Date(f + 'T00:00:00') : null;
   return MONTH_ABBR.map((_, i) => {
-    if (i > TODAY.getMonth()) return null;
+    if (i > TODAY.getMonth() || !start || new Date(y, i + 1, 0) < start) return null;
     const days = i === TODAY.getMonth() ? TODAY.getDate() : new Date(y, i + 1, 0).getDate();
-    let met = 0; for (let d = 1; d <= days; d++) if (set.has(dayISO(new Date(y, i, d)))) met++;
-    return Math.round(met / days * 100);
+    const d0 = start.getFullYear() === y && start.getMonth() === i ? start.getDate() : 1;
+    let met = 0; for (let d = d0; d <= days; d++) if (set.has(dayISO(new Date(y, i, d)))) met++;
+    return Math.round(met / (days - d0 + 1) * 100);
   });
 }
 
@@ -166,15 +169,24 @@ function todayMinutes(ctx) {
 // more) divided by how many there were. Time from shorter or unfinished sessions isn't mixed in.
 // Days logged before session lengths were stored fall back to that day's reading time.
 function readingPace(ctx) {
+  // Velocity only counts books that had reader time that day: their pages over their minutes. Paper
+  // books (pages logged, no timer) are left out, so pages that weren't timed never inflate it.
+  // No figure until there are 10 timed minutes.
   let s = 0, p = 0, n = 0, ss = 0;
   Object.values(ctx.log || {}).forEach(x => {
-    if (x.s > 0) { s += x.s; p += x.p || 0; }
+    const k = x.k || {}, bp = x.bp || {};
+    Object.keys(k).forEach(id => { if (k[id] > 0 && bp[id] > 0) { s += k[id]; p += bp[id]; } });
     if (x.n) { n += x.n; ss += x.ss != null ? x.ss : (x.s || 0); }
   });
   return { pph: s >= 600 && p > 0 ? Math.round(p / (s / 3600)) : null, session: n ? Math.max(1, Math.round(ss / n / 60)) : null };
+}
+// The first day anything was recorded (reading time, pages or a finished day), or null
+function firstActiveDay(ctx) {
+  const days = [...Object.keys(ctx.log || {}), ...(ctx.doneDates || [])].sort();
+  return days.length ? days[0] : null;
 }
 
 // Seconds spent in one book's reader today (for time-based daily goals)
 const bookSecsToday = (ctx, id) => { const x = logDay(ctx, dayISO(TODAY)); return (x && x.k && x.k[id]) || 0; };
 
-Object.assign(window, { fmtTime, timeParts, bookSecsToday, logDay, weekStart, applyHistory, lifetimeStats, rangeStats, monthsMet, todayMinutes, readingPace, longestStreak, MONTH_ABBR });
+Object.assign(window, { firstActiveDay, fmtTime, timeParts, bookSecsToday, logDay, weekStart, applyHistory, lifetimeStats, rangeStats, monthsMet, todayMinutes, readingPace, longestStreak, MONTH_ABBR });
