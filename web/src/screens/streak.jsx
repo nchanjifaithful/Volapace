@@ -67,15 +67,13 @@ export function StreakScreen({ ctx, update, onBack, account }) {
 
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        <div style={{ padding: '12px 14px 14px', borderRadius: 16, background: 'var(--surface)', border: '1px solid var(--line)' }}>
-          <div style={{ width: 30, height: 30, borderRadius: 999, background: 'var(--amber-soft)', color: 'var(--amber)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}><Icon name="star" size={16} /></div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 22, color: 'var(--ink)', letterSpacing: -0.5, lineHeight: 1.1 }}>{plural(s.longest, 'day')}</div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 3 }}>Longest streak</div>
+        <div style={{ padding: '10px 12px 11px', borderRadius: 16, background: 'var(--surface)', border: '1px solid var(--line)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 20, color: 'var(--ink)', letterSpacing: -0.5, lineHeight: 1.1 }}><Icon name="star" size={16} style={{ color: 'var(--ink-3)', flexShrink: 0 }} />{plural(s.longest, 'day')}</div>
+          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)', marginTop: 3 }}>Longest streak</div>
         </div>
-        <div style={{ padding: '12px 14px 14px', borderRadius: 16, background: s.streak >= s.longest ? 'var(--sage-soft)' : 'var(--surface)', border: s.streak >= s.longest ? '1px solid var(--sage-ring)' : '1px solid var(--line)' }}>
-          <div style={{ width: 30, height: 30, borderRadius: 999, background: s.streak >= s.longest ? 'var(--sage)' : 'var(--sage-soft)', color: s.streak >= s.longest ? '#fff' : 'var(--sage)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}><Icon name="flame" size={16} /></div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 22, color: 'var(--ink)', letterSpacing: -0.5, lineHeight: 1.1 }}>{s.streak >= s.longest ? 'Record' : `${plural(s.longest - s.streak, 'day')} to go`}</div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 3 }}>{s.streak >= s.longest ? 'You\u2019re at your best' : 'To beat your record'}</div>
+        <div style={{ padding: '10px 12px 11px', borderRadius: 16, background: s.streak >= s.longest ? 'var(--sage-soft)' : 'var(--surface)', border: s.streak >= s.longest ? '1px solid var(--sage-ring)' : '1px solid var(--line)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 20, color: 'var(--ink)', letterSpacing: -0.5, lineHeight: 1.1 }}><Icon name="flame" size={16} style={{ color: s.streak >= s.longest ? 'var(--sage)' : 'var(--ink-3)', flexShrink: 0 }} />{s.streak >= s.longest ? 'Record' : `${plural(s.longest - s.streak, 'day')} to go`}</div>
+          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)', marginTop: 3 }}>{s.streak >= s.longest ? 'You\u2019re at your best' : 'To beat your record'}</div>
           {s.streak < s.longest && <div style={{ marginTop: 10 }}><ProgressBar value={s.streak / Math.max(1, s.longest) * 100} height={4} /></div>}
         </div>
       </div>
