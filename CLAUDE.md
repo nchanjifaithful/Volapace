@@ -73,7 +73,8 @@ web/src/  ES modules: every file imports what it uses. core/ has no UI, ui/ is s
                         planDays() (a date and status for every plan day), active and no-plan books.
   core/streak.js        doneDates, streakCount, markTodayDone. core/stats.js: applyHistory() (reading log),
                         lifetimeStats, rangeStats. core/dates.js, core/format.js (plural, fmtTime), core/settings.js,
-                        core/highlights.js (colours, lineRects), core/data-io.js (CSV/JSON export and import).
+                        core/highlights.js (colours, lineRects), core/data-io.js (CSV/JSON export and import),
+                        core/today.js (todayLayout: which books Today shows in each case).
   ui/theme.jsx          Design tokens, icons and atoms. ui/layout (H1, ScreenTop, Group/Row, Avatar), ui/sheets
                         (BottomSheet, Popup), ui/fields, ui/covers (BookCover), ui/pdf-page (PdfPage, PagePicker),
                         ui/progress (StreakWeek), ui/bookmarks, ui/logo (<Brand>), ui/shell (PhoneShell, TabBar).

@@ -1,10 +1,11 @@
-// Today (home): one card per active book, books without a plan, and the other shelves.
+// Today (home): the books you're reading now. What shows when is decided in core/today.js (todayLayout).
 
 import React from 'react';
 import { entryBook } from '../core/books.js';
 import { plural } from '../core/format.js';
 import { PdfStore, useLib } from '../core/library.js';
-import { activeBooks, behindOf, bookDoneToday, bookPagesToday, chaptersFor, freeBooks, paperLogged, readInRange } from '../core/plan.js';
+import { behindOf, bookDoneToday, bookPagesToday, chaptersFor, paperLogged, readInRange } from '../core/plan.js';
+import { todayLayout } from '../core/today.js';
 import { TODAY } from '../core/platform.js';
 import { bookSecsToday } from '../core/stats.js';
 import { doneSet } from '../core/streak.js';
@@ -17,10 +18,9 @@ import { HScroll, Icon, ProgressBar, SearchBar, SectionHead } from '../ui/theme.
 export function TodayScreen({ go, ctx = {}, account, openBook }) {
   const lib = useLib();
   const openLib = (f) => { window.__vpLibFilter = f; go('library'); }; // See all / See more: the Library on that filter
-  const active = activeBooks(ctx);
-  const free = freeBooks(ctx, new Set(active.map(b => b.entry.id)));
-  const ids = new Set([...active.map(b => b.entry.id), ...free.map(b => b.id)]);
-  const finished = ctx.bookId && ctx.finishedAt;
+  const { lead, also, free, shelf, prompt } = todayLayout(ctx, lib);
+  const readPlan = (b) => openBook(b.entry, 0, b.entry.paper ? 'book' : 'reader');
+  const planCard = (b, featured) => <TodayCard key={b.entry.id} ctx={ctx} b={b} featured={featured} onRead={() => readPlan(b)} onPlan={() => openBook(b.entry)} />;
   return (
     <div style={{ ...SCREEN_PAD, paddingBottom: 'calc(var(--sab) + 170px)' }}>
       <TodayHeader go={go} account={account} />
@@ -28,39 +28,33 @@ export function TodayScreen({ go, ctx = {}, account, openBook }) {
       {doneSet(ctx).size > 0 && <button onClick={() => go('streak')} aria-label="Open your streak" style={{ display: 'block', width: '100%', padding: 0, border: 'none', background: 'none', textAlign: 'left', cursor: 'pointer', color: 'inherit' }}><StreakWeek ctx={ctx} style={{ marginBottom: 12 }} /></button>}
       {lib.length > 0 && <SearchBar placeholder="Search your library" onClick={() => go('library')} style={{ marginBottom: 16 }} />}
 
-      {active.length === 0 && free.length === 0 ? (
-        <div style={{ borderRadius: 'var(--card-radius)', background: 'var(--sage)', color: '#fff', padding: 20, marginBottom: 12 }}>
-          <div style={{ width: 48, height: 48, borderRadius: 999, background: 'rgba(255,255,255,0.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}><Icon name={finished ? 'check' : 'book'} size={24} /></div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 21, letterSpacing: -0.3, lineHeight: 1.15 }}>{finished ? 'Book finished. What’s next?' : lib.length ? 'Pick a book to plan' : 'Start your first reading plan'}</div>
-          <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, opacity: 0.85, marginTop: 6, lineHeight: 1.4 }}>Add a book and Volapace sets you a short read for each day.</div>
-          <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-            <button onClick={() => go('upload')} style={featBtn(true)}>Add a book</button>
-            {lib.length > 0 && <button onClick={() => go('library')} style={featBtn(false)}>Open library</button>}
-          </div>
-        </div>
-      ) : active.length > 0 ? (
-        // the book that matters most gets the big card; the others ride in a row of covers below it
-        <TodayCard ctx={ctx} b={active[0]} featured
-          onRead={() => openBook(active[0].entry, 0, active[0].entry.paper ? 'book' : 'reader')}
-          onPlan={() => openBook(active[0].entry)} />
-      ) : (
-        <FreeCard ctx={ctx} b={free[0]} featured
-          onRead={() => openBook(free[0].entry, 0, free[0].paper ? 'book' : 'reader')}
-          onPlan={() => openBook(free[0].entry, 0, 'pace')} />
-      )}
-      {active.length > 1 && <ShelfRow title="Also today" items={active.slice(1)} onMore={() => openLib('active')}
-        tile={b => <PlanTile key={b.entry.id} ctx={ctx} b={b} onClick={() => openBook(b.entry, 0, b.entry.paper ? 'book' : 'reader')} />} />}
-      {/* without a plan: the first book as a full card, the others in the same row of covers */}
-      {active.length > 0 && free.length > 0 && <>
-        <SectionHead title="Reading without a plan" style={{ marginTop: 8 }} />
-        <FreeCard ctx={ctx} b={free[0]}
-          onRead={() => openBook(free[0].entry, 0, free[0].paper ? 'book' : 'reader')}
-          onPlan={() => openBook(free[0].entry, 0, 'pace')} />
+      {prompt && <PromptCard kind={prompt} go={go} />}
+      {lead && planCard(lead, true)}
+      {also.length === 1 && <>
+        <SectionHead title="Also today" style={{ marginTop: 8 }} />
+        {planCard(also[0], false)}
       </>}
-      {free.length > 1 && <ShelfRow title={active.length ? 'More without a plan' : 'Also reading'} items={free.slice(1)} onMore={() => openLib('active')}
+      {also.length > 1 && <ShelfRow title="Also today" items={also} onMore={() => openLib('active')}
+        tile={b => <PlanTile key={b.entry.id} ctx={ctx} b={b} onClick={() => readPlan(b)} />} />}
+      {free.length > 0 && <ShelfRow title="Reading without a plan" items={free} onMore={() => openLib('active')}
         tile={b => <FreeTile key={b.id} ctx={ctx} b={b} onClick={() => openBook(b.entry, 0, b.paper ? 'book' : 'reader')} />} />}
+      {shelf.length > 0 && <ShelfRow title="On your shelf" items={shelf} onMore={() => openLib('unscheduled')}
+        tile={b => <BookTile key={b.id} book={b} title={b.title} status={b.pages ? plural(b.pages, 'page') : b.genre} onClick={() => openBook(b.entry)} />} />}
+    </div>
+  );
+}
 
-      <OtherBooks ctx={ctx} lib={lib} skip={ids} openBook={openBook} openLib={openLib} />
+// The card shown when no plan is running (see todayLayout)
+function PromptCard({ kind, go }) {
+  return (
+    <div style={{ borderRadius: 'var(--card-radius)', background: 'var(--sage)', color: '#fff', padding: 20, marginBottom: 12 }}>
+      <div style={{ width: 48, height: 48, borderRadius: 999, background: 'rgba(255,255,255,0.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}><Icon name={kind === 'finished' ? 'check' : 'book'} size={24} /></div>
+      <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 21, letterSpacing: -0.3, lineHeight: 1.15 }}>{kind === 'finished' ? 'Book finished. What’s next?' : kind === 'pick' ? 'Pick a book to plan' : 'Start your first reading plan'}</div>
+      <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13.5, opacity: 0.85, marginTop: 6, lineHeight: 1.4 }}>Add a book and Volapace sets you a short read for each day.</div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+        <button onClick={() => go('upload')} style={featBtn(true)}>Add a book</button>
+        {kind !== 'start' && <button onClick={() => go('library')} style={featBtn(false)}>Open library</button>}
+      </div>
     </div>
   );
 }
@@ -226,56 +220,6 @@ function TapCard({ onClick, style, children }) {
   return (
     <div role="button" onClick={onClick} onPointerDown={(e) => { if (!e.target.closest('button')) setPress(true); }} onPointerUp={() => setPress(false)} onPointerLeave={() => setPress(false)} onPointerCancel={() => setPress(false)}
       style={{ cursor: 'pointer', transform: press ? 'scale(0.985)' : 'none', transition: 'transform .14s', ...style }}>{children}</div>
-  );
-}
-
-// A book read without a plan: its progress through the book and today's pages. No daily target.
-function FreeCard({ ctx, b, featured, onRead, onPlan }) {
-  const s = b.snap || {};
-  const total = Math.max(1, b.pages || 1);
-  const readN = (s.readPages || []).length;
-  const readP = Math.min(total, b.pdf ? readN : b.page);
-  const pct = Math.min(100, Math.round((readP / total) * 100));
-  const today = bookPagesToday(ctx, b.id);
-  const fg = featured ? '#fff' : 'var(--ink)', sub = featured ? 'rgba(255,255,255,0.85)' : 'var(--ink-2)';
-  const btn = (solid) => featured ? featBtn(solid) : { ...featBtn(solid), background: solid ? 'var(--ink)' : 'transparent', color: solid ? 'var(--cream)' : 'var(--ink)', border: solid ? 'none' : '1.5px solid var(--line)' };
-  return (
-    <TapCard onClick={onRead} style={{ borderRadius: 'var(--card-radius)', background: featured ? 'var(--sage)' : 'var(--surface)', border: featured ? 'none' : '1px solid var(--line)', color: fg, padding: 16, marginBottom: 12 }}>
-      <div style={{ display: 'flex', gap: 16 }}>
-      <BookCover book={b} w={featured ? 76 : 60} radius={8} style={{ boxShadow: 'none', alignSelf: 'flex-start' }} />
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: today ? (featured ? '#fff' : 'var(--ok)') : sub, fontWeight: today ? 600 : 400, display: 'flex', alignItems: 'center', gap: 4 }}>
-          {today > 0 && <Icon name="check" size={14} weight="bold" />}{today > 0 ? `${today} page${today === 1 ? '' : 's'} today` : 'Reading · no plan'}
-        </div>
-        <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: featured ? 21 : 18, letterSpacing: -0.3, lineHeight: 1.15, marginTop: 4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{b.title}</div>
-        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: sub, marginTop: 4 }}>Page {Math.max(1, s.page || 1)} of {total}</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
-          <div style={{ flex: 1 }}><ProgressBar value={pct} height={5} track={featured ? 'rgba(255,255,255,0.25)' : 'var(--track-off)'} fill={featured ? '#fff' : 'var(--ink)'} /></div>
-          <span style={{ fontFamily: 'var(--font-ui)', fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{readP}/{total}</span>
-        </div>
-      </div>
-      </div>
-      <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-        <button onClick={stop(onRead)} style={{ ...btn(true), ...cardBtn }}>{b.pdf ? 'Continue reading' : 'Record reading'}</button>
-        <button onClick={stop(onPlan)} style={{ ...btn(false), ...cardBtn }}>Create a plan</button>
-      </div>
-    </TapCard>
-  );
-}
-
-// The rest of the library, in the same cover rows: paused plans, then books saved without a plan
-function OtherBooks({ ctx, lib, skip, openBook, openLib }) {
-  const others = lib.filter(e => !e.hidden && !skip.has(e.id)).map(e => entryBook(e, ctx));
-  const paused = others.filter(b => b.status === 'paused' || b.status === 'active');
-  const saved = others.filter(b => b.status === 'unscheduled');
-  const progress = (b) => Math.min(100, (b.pdf ? Math.max((b.snap.readPages || []).length, 0) : b.page) / Math.max(1, b.pages) * 100);
-  return (
-    <>
-      {paused.length > 0 && <ShelfRow title={paused.every(b => b.status === 'paused') ? 'Paused' : 'Continue reading'} items={paused} onMore={() => openLib('paused')}
-        tile={b => <BookTile key={b.id} book={b} title={b.title} pct={progress(b)} tone={b.status === 'paused' ? 'paused' : 'free'} status={b.status === 'paused' ? `Paused · p. ${Math.max(1, (b.snap && b.snap.page) || 1)}` : `${b.pdf ? (b.snap.readPages || []).length : b.page}/${plural(b.pages, 'page')}`} onClick={() => openBook(b.entry)} />} />}
-      {saved.length > 0 && <ShelfRow title="On your shelf" items={saved} onMore={() => openLib('unscheduled')}
-        tile={b => <BookTile key={b.id} book={b} title={b.title} status={b.pages ? plural(b.pages, 'page') : b.genre} onClick={() => openBook(b.entry)} />} />}
-    </>
   );
 }
 
