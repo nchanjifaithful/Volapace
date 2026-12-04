@@ -22,7 +22,7 @@ export function YouScreen({ theme, setTheme, openModal, closeModal, account, set
   const lib = useLib();
   const life = lifetimeStats(ctx);
   const tp = timeParts(life.secs);
-  const stats = [[life.booksAll, 'Books finished', 'bookCheck', 'var(--ok)', 'var(--ok-soft)'], [life.streak, 'Day streak', 'flame', 'var(--sage)', 'var(--sage-soft)'], [tp.n, tp.unit === 'reading' ? 'Time reading' : `Total ${tp.unit}`, 'clock', 'var(--amber)', 'var(--amber-soft)']];
+  const stats = [[life.booksAll, 'Books finished', 'bookCheck'], [life.streak, 'Day streak', 'flame'], [tp.n, tp.unit === 'reading' ? 'Time reading' : `Total ${tp.unit}`, 'clock']];
   const n = notifyOf(ctx);
   const [folder, setFolder] = React.useState(() => Platform.folderInfo());
   React.useEffect(() => Platform.onResume(() => setFolder(Platform.folderInfo())), []);
@@ -48,11 +48,13 @@ export function YouScreen({ theme, setTheme, openModal, closeModal, account, set
         <button onClick={() => editAccount()} style={{ height: 34, padding: '0 14px', borderRadius: 999, border: '1px solid var(--line)', background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 13, cursor: 'pointer' }}>Edit</button>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 20 }}>
-        {stats.map(([v, l, ic, fg, bg]) => (
-          <div key={l} style={{ padding: '12px 12px 14px', borderRadius: 16, background: 'var(--surface)', border: '1px solid var(--line)' }}>
-            <div style={{ width: 30, height: 30, borderRadius: 999, background: bg, color: fg, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}><Icon name={ic} size={16} /></div>
-            <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 22, color: 'var(--ink)', letterSpacing: -0.5, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{v}</div>
-            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)', marginTop: 3 }}>{l}</div>
+        {/* compact: the icon sits on the number's line, in ink like the rest of the page */}
+        {stats.map(([v, l, ic]) => (
+          <div key={l} style={{ minWidth: 0, padding: '10px 10px 11px', borderRadius: 16, background: 'var(--surface)', border: '1px solid var(--line)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 20, color: 'var(--ink)', letterSpacing: -0.5, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>
+              <Icon name={ic} size={16} style={{ color: 'var(--ink-3)', flexShrink: 0 }} />{v}
+            </div>
+            <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l}</div>
           </div>
         ))}
       </div>
