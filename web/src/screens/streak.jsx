@@ -5,18 +5,19 @@ import { plural } from '../core/format.js';
 import { Platform, blobToB64 } from '../core/platform.js';
 import { lifetimeStats } from '../core/stats.js';
 import { CARD_THEMES, StreakCardView, cardBlob, drawStreakCard } from './streak-card.jsx';
-import { BackBtn, Button, Icon, ProgressBar } from '../ui/theme.jsx';
+import { ScreenTop } from '../ui/layout.jsx';
+import { Button, Icon, ProgressBar, SP } from '../ui/theme.jsx';
 
 // ── Streak screen ──
 export function StreakScreen({ ctx, update, onBack, account }) {
-  // the preview fills the width (inside the page edges), kept short enough for the rest of the screen
+  // the preview fills the width between the page edges, so it lines up with everything below it
   const rootRef = React.useRef(null);
-  const [vp, setVp] = React.useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
+  const [vw, setVw] = React.useState(() => window.innerWidth);
   React.useLayoutEffect(() => {
-    const on = () => { const el = rootRef.current; setVp({ w: el ? el.clientWidth : window.innerWidth, h: el ? el.clientHeight : window.innerHeight }); };
+    const on = () => setVw(rootRef.current ? rootRef.current.clientWidth : window.innerWidth);
     on(); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on);
   }, []);
-  const scale = Math.max(0.8, Math.min((Math.min(vp.w, 520) - 40) / 320, (vp.h - 450) / 400));
+  const scale = (Math.min(vw, 520) - 2 * SP.edge) / 320;
   const [theme, setTheme] = React.useState(ctx.cardTheme || 'red');
   const [busy, setBusy] = React.useState('');
   const [note, setNote] = React.useState('');
@@ -43,22 +44,14 @@ export function StreakScreen({ ctx, update, onBack, account }) {
   };
 
   return (
-    <div ref={rootRef} style={{ minHeight: '100%', padding: 'calc(var(--sat) + 8px) 20px calc(var(--sab) + 20px)', boxSizing: 'border-box', position: 'relative', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12 }}><BackBtn onClick={onBack} /></div>
-      <div style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 13, color: 'var(--sage)' }}><Icon name="flame" size={15} />{plural(s.streak, 'day')} and counting</div>
-        <h1 style={{ fontFamily: 'var(--font-serif)', fontWeight: 600, fontSize: 28, lineHeight: 1.1, letterSpacing: -0.6, color: 'var(--ink)', margin: '4px 0 0' }}>Share your streak</h1>
-        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', marginTop: 4 }}>Pick a color, then save the card or send it.</div>
+    <div ref={rootRef} style={{ minHeight: '100%', padding: 'calc(var(--sat) + 16px) 20px calc(var(--sab) + 20px)', boxSizing: 'border-box', position: 'relative', display: 'flex', flexDirection: 'column' }}>
+      <ScreenTop back={onBack} step={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600, color: 'var(--sage)' }}><Icon name="flame" size={15} />{plural(s.streak, 'day')} and counting</span>} title="Share your streak" sub="Pick a color, then save the card or send it." />
+
+      <div key={theme} style={{ width: 320 * scale, height: 400 * scale, marginBottom: SP.card, animation: 'pop .3s cubic-bezier(.2,1.1,.4,1)', borderRadius: 22 * scale }}>
+        <div style={{ transform: `scale(${scale})`, transformOrigin: '0 0' }}><StreakCardView ctx={ctx} theme={theme} account={account} /></div>
       </div>
 
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingBottom: 12 }}>
-      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
-        <div key={theme} style={{ width: 320 * scale, height: 400 * scale, animation: 'pop .3s cubic-bezier(.2,1.1,.4,1)', borderRadius: 22 * scale }}>
-          <div style={{ transform: `scale(${scale})`, transformOrigin: '0 0' }}><StreakCardView ctx={ctx} theme={theme} account={account} /></div>
-        </div>
-      </div>
-
-      <div style={{ display: 'flex', justifyContent: 'center', gap: 18, marginBottom: 20 }}>
+      <div style={{ display: 'flex', justifyContent: 'center', gap: 18, marginBottom: SP.card }}>
         {Object.entries(CARD_THEMES).map(([k, t]) => (<div key={k} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
           <button key={k} onClick={() => pick(k)} title={t.label} style={{ width: 34, height: 34, borderRadius: 999, cursor: 'pointer', background: t.bg, border: '1px solid var(--line)', boxShadow: theme === k ? '0 0 0 2px var(--cream), 0 0 0 4px var(--ink)' : 'none', transition: 'box-shadow .15s' }} aria-pressed={theme === k} />
           <span style={{ fontFamily: 'var(--font-ui)', fontSize: 11.5, fontWeight: theme === k ? 600 : 500, color: theme === k ? 'var(--ink)' : 'var(--ink-3)' }}>{t.label}</span>
@@ -66,7 +59,7 @@ export function StreakScreen({ ctx, update, onBack, account }) {
       </div>
 
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: SP.tile }}>
         <div style={{ padding: '10px 12px 11px', borderRadius: 16, background: 'var(--surface)', border: '1px solid var(--line)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 20, color: 'var(--ink)', letterSpacing: -0.5, lineHeight: 1.1 }}><Icon name="star" size={16} style={{ color: 'var(--ink-3)', flexShrink: 0 }} />{plural(s.longest, 'day')}</div>
           <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)', marginTop: 3 }}>Longest streak</div>
@@ -78,10 +71,8 @@ export function StreakScreen({ ctx, update, onBack, account }) {
         </div>
       </div>
 
-      </div>
-
-      {/* actions within thumb reach */}
-      <div style={{ display: 'flex', gap: 10, marginTop: 'auto', paddingTop: 12 }}>
+      {/* actions within thumb reach: at the bottom, at least a card gap below the stats */}
+      <div style={{ display: 'flex', gap: SP.tile, marginTop: 'auto', paddingTop: SP.card }}>
         <Button variant="soft" icon="upload" style={{ flex: 1, padding: '0 12px', whiteSpace: 'nowrap' }} onClick={save} disabled={!!busy}>{busy === 'save' ? 'Saving\u2026' : 'Save image'}</Button>
         <Button icon="share" style={{ flex: 1, padding: '0 12px', whiteSpace: 'nowrap' }} onClick={share} disabled={!!busy}>{busy === 'share' ? 'Preparing\u2026' : 'Share'}</Button>
       </div>
