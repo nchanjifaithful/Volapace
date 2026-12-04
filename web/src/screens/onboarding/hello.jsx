@@ -20,7 +20,7 @@ export function HelloScreen({ account = {}, onDone, onBack }) {
           <input value={name} onChange={e => setName(e.target.value)} placeholder="Your name" autoComplete="given-name" autoCapitalize="words" onKeyDown={e => { if (e.key === 'Enter' && name.trim()) setStep(1); }}
             style={{ width: '100%', boxSizing: 'border-box', height: 56, padding: '0 16px', borderRadius: 16, border: '1.5px solid var(--ink)', outline: 'none', background: 'var(--surface)', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 18, color: 'var(--ink)' }} />
         </div>
-        <div style={{ flex: 1 }} />
+        <div style={{ flex: 1, minHeight: SP.section }} />
         <Button full icon="arrowRight" disabled={!name.trim()} onClick={() => setStep(1)}>Continue</Button>
       </> : <>
       <ScreenTop back={() => setStep(0)} step="Step 2 of 2" title={`Hi, ${first}`} sub="What kind of reader are you?" right={<TextBtn onClick={() => done('')}>Skip</TextBtn>} />
@@ -37,7 +37,7 @@ export function HelloScreen({ account = {}, onDone, onBack }) {
           );
         })}
       </div>
-      <div style={{ flex: 1 }} />
+      <div style={{ flex: 1, minHeight: SP.section }} />
       <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)', textAlign: 'center' }}>Your answer sets the pace of your first plan. It never leaves your phone.</div>
       </>}
     </div>
