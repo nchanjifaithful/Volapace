@@ -579,7 +579,7 @@ function ResetSheet({ ctx, update, close, onNewPlan }) {
   const first = readingList(ctx)[0] || 1;
   const nb = (ctx.bookmarks || []).length, nh = (ctx.highlights || []).length, ns = (ctx.skip || []).length;
   const actions = [
-    ['progress', 'refresh', 'Start the book again', `Back to page ${first}, plan restarts at day 1`, () => update({ planStart: 0, doneDays: 0, page: first, dayDates: {}, planVer: (ctx.planVer || 0) + 1, planAnchor: { date: dayISO(TODAY), done: 0 } })],
+    ['progress', 'refresh', 'Start the book again', `Back to page ${first}, plan restarts at day 1`, () => update({ planStart: 0, doneDays: 0, page: first, readPages: [], dayDates: {}, planVer: (ctx.planVer || 0) + 1, planAnchor: { date: dayISO(TODAY), done: 0 } })],
     ['skips', 'pages', 'Reset skipped pages', ns ? `${ns} page${ns === 1 ? '' : 's'} will count as reading again` : 'No pages skipped', () => update({ skip: [], planVer: (ctx.planVer || 0) + 1 }), !ns],
     ['marks', 'bookmark', 'Clear bookmarks & highlights', nb + nh ? `${plural(nb, 'bookmark')}, ${plural(nh, 'highlight')}` : 'Nothing saved yet', () => update({ bookmarks: [], highlights: [] }), !(nb + nh)],
     ['display', 'sliders', 'Reset reader display', 'Zoom 100%, light pages, continuous scrolling', () => update({ readerZoom: 1, pageLook: 'light', scrollMode: 'vertical', vSnap: false })],
