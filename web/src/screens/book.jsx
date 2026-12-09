@@ -141,14 +141,16 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs, openModal, closeModa
 
   const skipDay = () => {
     if (focus < 0) return;
-    const prev = { planDays: ctx.planDays || null, doneDays: ctx.doneDays || 0 };
+    const prev = { planDays: ctx.planDays || null, doneDays: ctx.doneDays || 0, dayDates: ctx.dayDates || {} };
     const sk = [...skippedIdx, focus];
+    // the skipped day used up today: the next plan day is tomorrow's, so the finish date doesn't move earlier
+    const dayDates = { ...(ctx.dayDates || {}), [focus]: dayISO(TODAY) };
     if (ctx.autoCatchUp) {
       const r = spread([focus], counts, focus + 1);
-      update({ doneDays: focus + 1, planDays: { ver: ctx.planVer || 0, counts: r.counts, skipped: sk } });
+      update({ doneDays: focus + 1, dayDates, planDays: { ver: ctx.planVer || 0, counts: r.counts, skipped: sk } });
       Platform.toast(r.n ? `${plural(r.leftover, 'missed page')} spread across ${plural(r.n, 'day')}` : 'No days left to spread pages over',
-        { icon: 'refresh', action: { label: 'Undo', fn: () => update({ planDays: prev.planDays, doneDays: prev.doneDays }) } });
-    } else { update({ doneDays: focus + 1, planDays: { ver: ctx.planVer || 0, counts, skipped: sk } }); setBanner(true); }
+        { icon: 'refresh', action: { label: 'Undo', fn: () => update({ planDays: prev.planDays, doneDays: prev.doneDays, dayDates: prev.dayDates }) } });
+    } else { update({ doneDays: focus + 1, dayDates, planDays: { ver: ctx.planVer || 0, counts, skipped: sk } }); setBanner(true); }
   };
   const recalculate = () => {
     const pending = skippedIdx.filter(i => counts[i] > 0);
