@@ -121,11 +121,14 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs, openModal, closeModa
     return k === 0 ? TODAY : addReadingDays(TODAY, k, rest);
   };
 
-  const completeDay = () => {
+  // extra: pages logged past this day's goal (paper books). They count toward the next plan day.
+  const completeDay = (extra = 0) => {
     if (focus < 0) return;
     const b = ranges[focus][1];
+    const carry = typeof extra === 'number' && !ctx.hasPdf && focus + 1 < N ? Math.max(0, Math.min(extra, counts[focus + 1] - 1)) : 0; // (a click passes an event)
     // a paper book's day counts its full goal once it's marked complete (pages logged so far are already counted)
-    update({ ...markTodayDone(ctx), logPages: ctx.hasPdf ? 0 : Math.max(0, counts[focus] - microRead), paperDay: null, page: Math.min(ctx.pages || 1, Math.max(ctx.page || 1, b + 1)) });
+    update({ ...markTodayDone(ctx), logPages: ctx.hasPdf ? 0 : Math.max(0, counts[focus] - microRead) + carry,
+      paperDay: carry ? { day: focus + 1, ver: ctx.planVer || 0, pages: carry } : null, page: Math.min(ctx.pages || 1, Math.max(ctx.page || 1, b + 1 + carry)) });
     Platform.vibrate([14, 60, 22, 60, 40]);
     if (hostRef.current) fireConfetti(hostRef.current);
   };
@@ -220,7 +223,7 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs, openModal, closeModa
           <HeroDay ahead={todayDone} hasPdf={ctx.hasPdf} chs={chs} i={focus} N={N} goal={goal} range={ranges[focus]} date={dayDate(focus)}
             isTime={isTime} minutes={plan.minutes} chapterGoal={plan.goalType === 'chapters'}
             microRead={microRead} microPct={microPct}
-            onAdd={(p) => { const add = Math.max(0, Math.min(goal - microRead, p)); if (!add) return; if (microRead + add >= goal) completeDay(); else update({ logPages: add, paperDay: { day: focus, ver: ctx.planVer || 0, pages: microRead + add } }); }}
+            onAdd={(p) => { const add = Math.max(0, Math.min(goal - microRead, p)); if (!add) return; if (microRead + add >= goal) completeDay(p - add); else update({ logPages: add, paperDay: { day: focus, ver: ctx.planVer || 0, pages: microRead + add } }); }}
             onComplete={completeDay} onSkip={skipDay} onRead={ctx.hasPdf ? () => go('reader', { page: startPageOf(ctx) }) : null} />
         )}
 
