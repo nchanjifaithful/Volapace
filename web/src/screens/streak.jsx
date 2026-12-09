@@ -53,7 +53,7 @@ export function StreakScreen({ ctx, update, onBack, account }) {
 
       <div style={{ display: 'flex', justifyContent: 'center', gap: 18, marginBottom: SP.card }}>
         {Object.entries(CARD_THEMES).map(([k, t]) => (<div key={k} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-          <button key={k} onClick={() => pick(k)} title={t.label} style={{ width: 34, height: 34, borderRadius: 999, cursor: 'pointer', background: t.bg, border: '1px solid var(--line)', boxShadow: theme === k ? '0 0 0 2px var(--cream), 0 0 0 4px var(--ink)' : 'none', transition: 'box-shadow .15s' }} aria-pressed={theme === k} />
+          <button key={k} onClick={() => pick(k)} title={t.label} aria-label={t.label} style={{ width: 34, height: 34, borderRadius: 999, cursor: 'pointer', background: t.bg, border: '1px solid var(--line)', boxShadow: theme === k ? '0 0 0 2px var(--cream), 0 0 0 4px var(--ink)' : 'none', transition: 'box-shadow .15s' }} aria-pressed={theme === k} />
           <span style={{ fontFamily: 'var(--font-ui)', fontSize: 11.5, fontWeight: theme === k ? 600 : 500, color: theme === k ? 'var(--ink)' : 'var(--ink-3)' }}>{t.label}</span>
         </div>))}
       </div>

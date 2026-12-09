@@ -136,7 +136,7 @@ export function DisplaySheet({ look, setLook, mode, setMode, snap, setSnap, zoom
             <div style={{ fontWeight: 600, fontSize: 14.5, color: 'var(--ink)' }}>Tick pages as I turn them</div>
             <div style={{ fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>A page you stay on for a few seconds counts as read when you move on</div>
           </div>
-          <Toggle on={autoTick} onChange={setAutoTick} />
+          <Toggle on={autoTick} onChange={setAutoTick} label="Tick pages as I turn them" />
         </div>
       </div>
     </ReaderSheet>

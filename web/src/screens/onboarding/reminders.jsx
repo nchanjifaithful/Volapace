@@ -60,7 +60,7 @@ export function RemindersScreen({ ctx, update, go, back, onboarding }) {
         right={onboarding ? <TextBtn onClick={() => go('summary')}>Skip</TextBtn> : null} />
 
       <Group title="Daily reminder">
-        <Row icon="bell" title="Remind me to read" sub={n.on ? `Every day at ${fmt12(n.time)}` : 'Off'} control={<Toggle on={n.on} onChange={v => set('on', v)} />} last={!n.on}>
+        <Row icon="bell" title="Remind me to read" sub={n.on ? `Every day at ${fmt12(n.time)}` : 'Off'} control={<Toggle on={n.on} onChange={v => set('on', v)} label="Remind me to read" />} last={!n.on}>
         </Row>
         {n.on && <div style={{ padding: '0 16px 14px' }}><TimeField value={n.time} onChange={v => set('time', v)} /></div>}
         <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-3)', padding: '0 16px 14px', marginTop: n.on ? -4 : 0 }}>You won&rsquo;t get it on days you&rsquo;ve already read.</div>
@@ -68,12 +68,12 @@ export function RemindersScreen({ ctx, update, go, back, onboarding }) {
 
       {!onboarding && <>
       <Group title="Streak rescue">
-        <Row icon="flame" title="Save my streak" sub={n.rescue ? `Extra nudge at ${fmt12(n.rescueTime)} if I haven\u2019t read yet` : 'Off'} control={<Toggle on={n.rescue} onChange={v => set('rescue', v)} />} last={!n.rescue} />
+        <Row icon="flame" title="Save my streak" sub={n.rescue ? `Extra nudge at ${fmt12(n.rescueTime)} if I haven\u2019t read yet` : 'Off'} control={<Toggle on={n.rescue} onChange={v => set('rescue', v)} label="Save my streak" />} last={!n.rescue} />
         {n.rescue && <div style={{ padding: '0 16px 14px' }}><TimeField value={n.rescueTime} onChange={v => set('rescueTime', v)} /></div>}
       </Group>
 
       <Group title="Quiet hours">
-        <Row icon="moon" title={'Don\u2019t disturb me'} sub={q.on ? `${fmt12(q.from)} – ${fmt12(q.to)}` : 'Off'} control={<Toggle on={q.on} onChange={v => setQ({ on: v })} />} last={!q.on} />
+        <Row icon="moon" title={'Don\u2019t disturb me'} sub={q.on ? `${fmt12(q.from)} – ${fmt12(q.to)}` : 'Off'} control={<Toggle on={q.on} onChange={v => setQ({ on: v })} label="Quiet hours" />} last={!q.on} />
         {q.on && (
           <div style={{ padding: '4px 16px 16px' }}>
             <QuietSlider from={q.from} to={q.to} onChange={(f, t) => setQ({ from: f, to: t })} />

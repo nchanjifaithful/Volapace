@@ -181,7 +181,7 @@ export function ExportSheet({ close, ctx, account }) {
               <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 15, color: 'var(--ink)' }}>{t}</div>
               <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>{sub}</div>
             </div>
-            <Toggle on={inc[k]} onChange={v => setInc(s => ({ ...s, [k]: v }))} />
+            <Toggle on={inc[k]} onChange={v => setInc(s => ({ ...s, [k]: v }))} label={t} />
           </div>
         ))}
       </div>

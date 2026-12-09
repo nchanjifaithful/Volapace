@@ -70,7 +70,7 @@ export function YouScreen({ theme, setTheme, openModal, closeModal, account, set
             <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 15, color: 'var(--ink)' }}>Smart catch-up</div>
             <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2 }}>{ctx.autoCatchUp ? 'Spreads missed pages over the next days' : 'Asks before spreading missed pages'}</div>
           </div>
-          <Toggle on={!!ctx.autoCatchUp} onChange={v => update({ autoCatchUp: v })} />
+          <Toggle on={!!ctx.autoCatchUp} onChange={v => update({ autoCatchUp: v })} label="Smart catch-up" />
         </div>
         <PrefRow icon="bell" title="Reminders & rest days" sub={reminderSub} onClick={() => go('reminders')} />
         <PrefRow icon="target" title="Yearly goal" sub={`${plural(life.goal, 'book')} in ${TODAY.getFullYear()}`} onClick={() => openModal(<YearGoalSheet close={closeModal} value={life.goal} done={life.books} onSave={v => update({ yearGoal: v })} />)} />
