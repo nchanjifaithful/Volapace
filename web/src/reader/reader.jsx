@@ -60,7 +60,12 @@ function PageView({ n, doc, pw, ph, look, skipped, marked, read, onToggleRead, h
   React.useEffect(() => { // bring the current match into view
     if (occ < 0 || !hits.length) return;
     const el = pageRef.current && (pageRef.current.querySelector(`[data-hit="${occ}"]`) || pageRef.current.querySelector('[data-hit]'));
-    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+    if (!el || !el.scrollIntoView) return;
+    // Already in view (clear of the top and bottom bars): leave the page where Go to put it. Centering a
+    // match near the top of a page would scroll the page above back into place as the current page.
+    const r = el.getBoundingClientRect();
+    if (r.top >= 110 && r.bottom <= window.innerHeight - 170) return;
+    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
   }, [occ, hits]);
   return (
     <div style={{ flexShrink: 0, animation: anim }}>
