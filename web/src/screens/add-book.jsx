@@ -28,8 +28,11 @@ export function UploadScreen({ go, startBook, openBook, onClose, onSkip }) {
     try {
       const r = await PdfStore.importPicked();
       if (!r) { setBusy(false); return; }
-      const e = r.entry;
+      let e = r.entry;
+      if (e.hidden) { Lib.upsert({ id: e.id, hidden: false }); e = Lib.get(e.id); } // removed earlier: it comes back
       if (e.snap && e.snap.days) { openBook(e); return; } // already in the library with a plan
+      // known book without a plan (pages read, notes, or progress from an import): keep all of it
+      if (e.snap) { openBook(e, 0, 'pace'); return; }
       startBook({ pages: r.doc.numPages, title: e.title, author: e.author || '', hasPdf: true, bookId: e.id, page: 1, doneDays: 0 });
     } catch (e) { setErr('Couldn’t open that PDF.'); setBusy(false); }
   };
