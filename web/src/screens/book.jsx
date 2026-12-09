@@ -121,10 +121,18 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs, openModal, closeModa
     return k === 0 ? TODAY : addReadingDays(TODAY, k, rest);
   };
 
+  // the book as it is now, for Undo (null once this screen is gone, so Undo never lands on another book)
+  const ctxNow = React.useRef(ctx); ctxNow.current = ctx;
+  React.useEffect(() => () => { ctxNow.current = null; }, []);
+  const UNDO_KEYS = ['doneDates', 'doneBooks', 'bookDates', 'doneDays', 'dayDates', 'readPages', 'countedPages', 'paperDay', 'page', 'log', 'finishedAt', 'finished'];
+
   // extra: pages logged past this day's goal (paper books). They count toward the next plan day.
   const completeDay = (extra = 0) => {
     if (focus < 0) return;
     const b = ranges[focus][1];
+    const before = Object.fromEntries(UNDO_KEYS.map(k => [k, ctx[k]])), id = ctx.bookId;
+    const undo = () => { const c = ctxNow.current; if (c && c.bookId === id) update(before); };
+    Platform.toast(`Day ${focus + 1} complete`, { icon: 'check', action: { label: 'Undo', fn: undo } });
     const carry = typeof extra === 'number' && !ctx.hasPdf && focus + 1 < N ? Math.max(0, Math.min(extra, counts[focus + 1] - 1)) : 0; // (a click passes an event)
     // a paper book's day counts its full goal once it's marked complete (pages logged so far are already counted)
     update({ ...markTodayDone(ctx), logPages: ctx.hasPdf ? 0 : Math.max(0, counts[focus] - microRead) + carry,
