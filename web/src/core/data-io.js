@@ -117,11 +117,17 @@ export function importData(data, ctx, update, account, setAccount) {
   (data.bookmarks || []).forEach(m => { if (!m.book || !+m.page) return; const s = target(m.book).s; s.bookmarks = [...new Set([...(s.bookmarks || []), +m.page])].sort((a, b) => a - b); out.marks++; });
   (data.highlights || []).forEach((h, i) => { if (!h.book || !+h.page) return; const s = target(h.book).s; s.highlights = [...(s.highlights || []), { id: 'i' + Date.now().toString(36) + i, page: +h.page, text: h.text || '', note: h.note || '', color: HL_KEYS.includes(h.color) ? h.color : h.color === 'red' ? 'pink' : 'yellow', rects: [], at: Date.now() }]; out.notes++; });
   // write book progress
-  Object.values(snaps).forEach(({ entry, title, s }) => {
-    const merge = (old) => ({ ...old, ...s, bookmarks: [...new Set([...(old.bookmarks || []), ...(s.bookmarks || [])])].sort((a, b) => a - b), highlights: [...(old.highlights || []), ...(s.highlights || []).filter(h => !(old.highlights || []).some(o => o.page === h.page && o.text === h.text && o.note === h.note))], readPages: [...new Set([...(old.readPages || []), ...(s.readPages || [])])].sort((a, b) => a - b) });
+  Object.values(snaps).forEach(({ entry, title, s: imported }) => {
+    // A book that already has a live plan keeps it: taking the file's plan would re-anchor it to today (a
+    // book days behind would look on track) and a new planVer would drop its own day counts and skips.
+    const PLAN_KEYS = ['days', 'doneDays', 'ppd', 'planVer', 'planDraft', 'planAnchor'];
+    const merge = (old) => {
+      const s = old.days && !old.planDraft ? Object.fromEntries(Object.entries(imported).filter(([k]) => !PLAN_KEYS.includes(k))) : imported;
+      return { ...old, ...s, bookmarks: [...new Set([...(old.bookmarks || []), ...(s.bookmarks || [])])].sort((a, b) => a - b), highlights: [...(old.highlights || []), ...(s.highlights || []).filter(h => !(old.highlights || []).some(o => o.page === h.page && o.text === h.text && o.note === h.note))], readPages: [...new Set([...(old.readPages || []), ...(s.readPages || [])])].sort((a, b) => a - b) };
+    };
     if (!entry) { pend[normTitle(title)] = merge(pend[normTitle(title)] || {}); out.waiting++; return; }
     if (entry.id === ctx.bookId) Object.assign(patch, merge(pickBook(ctx)));
-    else Lib.upsert({ id: entry.id, snap: merge(entry.snap || {}), ...(s.finishedAt ? { finishedAt: s.finishedAt } : {}) });
+    else Lib.upsert({ id: entry.id, snap: merge(entry.snap || {}), ...(imported.finishedAt ? { finishedAt: imported.finishedAt } : {}) });
   });
   try { localStorage.setItem('vp_import', JSON.stringify(pend)); } catch (e) {}
   if (data.account && setAccount && !account.name && data.account.name) setAccount({ ...account, name: data.account.name });
