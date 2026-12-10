@@ -19,7 +19,7 @@ export function applyHistory(prev, data) {
   const today = dayISO(TODAY);
   const log = { ...(prev.log || {}) };
   const day = { s: 0, p: 0, n: 0, b: {}, k: {}, bp: {}, ...(log[today] || {}) };
-  day.b = { ...(day.b || {}) }; day.k = { ...(day.k || {}) }; day.bp = { ...(day.bp || {}) };
+  day.b = { ...(day.b || {}) }; day.k = { ...(day.k || {}) }; day.bp = { ...(day.bp || {}) }; day.t = { ...(day.t || {}) };
   const title = next.title || 'Untitled';
   const bid = next.bookId || 'none';
   let touched = false;
@@ -35,8 +35,13 @@ export function applyHistory(prev, data) {
   if (data.endSession != null) { if (data.endSession >= 30) { day.n += 1; day.ss = (day.ss || 0) + data.endSession; touched = true; } delete next.endSession; }
   // Pages read: a PDF page counts once, the first time it's ticked as read (double-tap, the dot, or
   // finishing the day). Paper books count the pages logged by hand.
-  let fresh = 0;
+  // Today's pages (t: the PDF pages ticked today, per book) count every page ticked today, so a book read
+  // again after Reset or "Clear my reading" still shows its pages today and keeps the streak going.
+  let fresh = 0, todayNew = 0;
   if (data.readPages && prev.bookId === next.bookId && next.hasPdf) {
+    const before = new Set(prev.readPages || []), t = new Set(day.t[bid] || []);
+    data.readPages.forEach(p => { if (!before.has(p) && !t.has(p)) { t.add(p); todayNew++; } });
+    if (todayNew) { day.t[bid] = [...t]; touched = true; }
     // a page counts once ever, even if it's unticked and ticked again
     const counted = new Set([...(prev.countedPages || []), ...(prev.readPages || [])]);
     const added = data.readPages.filter(p => !counted.has(p));
@@ -48,7 +53,7 @@ export function applyHistory(prev, data) {
   if (touched) { log[today] = day; next.log = log; }
 
   // reading a book that has no plan still counts toward the streak
-  if (fresh > 0 && next.bookId && !hasPlan(next)) Object.assign(next, streakPatch(next, next.bookId));
+  if ((fresh > 0 || todayNew > 0) && next.bookId && !hasPlan(next)) Object.assign(next, streakPatch(next, next.bookId));
 
   // finishing a book: the plan's last day is done, or every reading page is ticked
   if (next.bookId && !next.finishedAt && (hasPlan(next) || (next.readPages || []).length || (!next.hasPdf && data.logPages))) {

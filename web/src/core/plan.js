@@ -135,7 +135,8 @@ export function freeBooks(ctx, skip) {
 }
 
 // Pages first ticked (or logged) in one book today
-export const bookPagesToday = (ctx, id) => { const x = logDay(ctx, dayISO(TODAY)); return (x && x.bp && x.bp[id]) || 0; };
+// (a PDF: pages ticked today, read before or not; a paper book: pages logged today)
+export const bookPagesToday = (ctx, id) => { const x = logDay(ctx, dayISO(TODAY)); return x ? Math.max((x.bp && x.bp[id]) || 0, ((x.t && x.t[id]) || []).length) : 0; };
 
 // Library order: [key, menu label, short label, compare]. Ties fall back to the title.
 export const readOf = (b) => b.status === 'completed' ? 101 : b.planPct;
@@ -211,7 +212,6 @@ export function readInRange(ctx, from, to) { const s = readSet(ctx); let k = 0; 
 // A book's plan is live once Summary → Start has been tapped
 export const hasPlan = (s) => !!(s && s.days && !s.planDraft);
 
-// Has this book's own daily reading been finished today? (Each book has its own day; the streak is shared.)
 // ── Re-planning (Edit plan, Change finish date) ──────────────
 // A new plan covers the pages still to read: from the first reading page not ticked yet (a PDF; pages
 // before the plan's start don't count) or the page a paper book is on. When today's reading is already
@@ -234,6 +234,7 @@ export function replanFrom(s) {
 // The plan's day 1 is after today (re-planned once today's reading was done)
 export const startsLater = (s) => !!(s && s.planAnchor && s.planAnchor.date > dayISO(TODAY));
 
+// Has this book's own daily reading been finished today? (Each book has its own day; the streak is shared.)
 // A plan day finished today counts only once nothing is owed any more: finishing missed days (catching
 // up) doesn't make today's own reading done.
 export function bookDoneToday(s) { return touchedToday(s) && !owedOf(s); }
@@ -313,7 +314,6 @@ export function owedOf(s) {
   return { days, from: sched[done].from, to: sched[upTo].to, pages, upTo, ownDay: todayReads }; // ownDay: day upTo is today's own reading
 }
 
-// Page ranges typed as text ("1-3, 7") ↔ sorted page lists
 // Catching up as steps: one per plan day owed today (the missed days, then today's own reading), with the
 // days already finished today filled in. The step being read fills as its pages are ticked, so finishing a
 // missed day moves straight on to the next one. Null when the plan isn't behind.
@@ -326,6 +326,7 @@ export function catchUpSteps(s) {
   return { total: finished + (b.upTo - done + 1), done: finished, cur: d ? Math.min(1, read / Math.max(1, d.count)) : 0, read, day: d, ownLast: b.ownDay };
 }
 
+// Page ranges typed as text ("1-3, 7") ↔ sorted page lists
 export function parseRanges(txt, total) {
   const out = [];
   txt.split(/[,\s]+/).forEach(part => {
