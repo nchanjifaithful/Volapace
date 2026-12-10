@@ -58,10 +58,13 @@ app/src/main/java/app/volapace/
                         /storage/emulated/0/Volapace once "All files access" is granted, else the app's own folder.
   ReaderWebView.java    Hides Android's text-selection menu while the reader is open (the reader draws its own
                         SelectionBar). Speaker.java: read aloud with the phone's TextToSpeech.
-  Reminders.java        AlarmManager + local notifications: daily reminder, streak rescue, quiet hours.
+  Reminders.java        AlarmManager + local notifications. Picks a message from the pool the UI sends
+                        (core/notify.js) by days since the last goal day; a message about a book opens it (vp_book).
                         Receivers: ReminderReceiver, BootReceiver. ShareProvider serves files to the share sheet.
   StreakWidget.java     Home-screen streak widget (layout/widget_streak.xml). The UI sends the goal days via
-                        setWidget(); the widget computes the streak against the phone's date.
+                        setWidget(); the widget computes the streak against the phone's date. TodayWidget.java:
+                        today's reading + reminder time (layout/widget_today.xml, data from widgetToday()).
+                        Widget layouts may only use RemoteViews-safe views (no plain <View>).
 web/src/  ES modules: every file imports what it uses. core/ has no UI, ui/ is shared pieces, screens/ and
           reader/ are the screens. Dependencies point downward: screens → ui → core.
   main.jsx              Entry: renders <App />; dev builds install the test-book seed (dev/seed.js).
@@ -71,10 +74,11 @@ web/src/  ES modules: every file imports what it uses. core/ has no UI, ui/ is s
   core/books.js         entryBook() (library entry → book model), status meta, generated cover styles.
   core/plan.js          All plan math: planSchedule()/planOf(), owed/behind/catch-up, rest days, planDates()/
                         planDays() (a date and status for every plan day), active and no-plan books.
-  core/streak.js        doneDates, streakCount, markTodayDone. core/stats.js: applyHistory() (reading log),
+  core/streak.js        doneDates, streakCount, markTodayDone, streak savers (frozenDates), streakShare. core/stats.js: applyHistory() (reading log),
                         lifetimeStats, rangeStats. core/dates.js, core/format.js (plural, fmtTime), core/settings.js,
                         core/highlights.js (colours, lineRects), core/data-io.js (CSV/JSON export and import),
-                        core/today.js (todayLayout: which books Today shows in each case).
+                        core/today.js (todayLayout: which books Today shows in each case; widgetToday),
+                        core/notify.js (reminder messages).
   ui/theme.jsx          Design tokens, icons and atoms. ui/layout (H1, ScreenTop, Group/Row, Avatar), ui/sheets
                         (BottomSheet, Popup), ui/fields, ui/covers (BookCover), ui/pdf-page (PdfPage, PagePicker),
                         ui/progress (StreakWeek), ui/bookmarks, ui/logo (<Brand>), ui/shell (PhoneShell, TabBar).
@@ -117,7 +121,7 @@ web/src/  ES modules: every file imports what it uses. core/ has no UI, ui/ is s
 - Test books: open `http://localhost:5178/?seed` (or run `__vpSeed()`) in a dev build. `web/src/dev/seed.js` adds 8 books, one per case (4 days behind, 1 day behind, on track, done today, deadline + rest days, no plan with highlights, saved, paper book behind) and a streak. It's only in `node build.mjs --dev` builds (`DEV`), never the APK. Two tabs on the same origin share storage and overwrite each other; use `http://127.0.0.1:5178/?seed` for a separate one.
 - Catching up: `owedOf(s)` is every plan day owed by the end of today; `behindOf(s)` is the same minus the case where only today's own reading is left. `bookDoneToday(s)` is true only when nothing is owed, so finishing missed days doesn't count as today being done (`touchedToday` is the raw "a day was finished today").
 - Highlights are stored as page-relative rects merged into one bar per line (`lineRects` in core/highlights.js, also applied when drawing older ones). While a selection exists, the reader root has `vp-selecting`, which stretches each text layer's `.endOfContent` so drag-selecting doesn't jump (the pdf.js viewer trick).
-- Never tested on a real phone yet: All-files-access folder move, Check for updates, the reader's own selection bar (Android's menu emptied in ReaderWebView), Read aloud, the streak widget, Import from a file, the "Add to library?" sheet after Open with Volapace (the shell adds `existed` to the incoming JSON; in a browser, test with `window.__vpIncoming({ id, title, pages, existed: false })`).
+- Never tested on a real phone yet: the reminder message engine and its Later action, opening a book from a reminder or the Today widget, the Today widget, All-files-access folder move, Check for updates, the reader's own selection bar (Android's menu emptied in ReaderWebView), Read aloud, the streak widget, Import from a file, the "Add to library?" sheet after Open with Volapace (the shell adds `existed` to the incoming JSON; in a browser, test with `window.__vpIncoming({ id, title, pages, existed: false })`).
 - Chapters come only from the PDF outline or from starts marked by hand (`entry.chapters` with `chManual`, set by `PdfStore.setChapters`). Nothing is guessed from page text; `Lib.heal()` drops older guessed lists.
 - Spacing uses one scale; the layout tokens are `SP` in ui/theme.jsx (20 page edge, 16 card padding, 12 between cards, 20 between sections). Icons: `ICON_PATHS` on a 24 grid, sizes from `ICON_SCALE`, emphasis with `weight="bold"`.
 - Shared atoms in ui/theme.jsx (and ui/layout, ui/sheets, ui/fields), use them instead of hand-built copies: `Segmented` (every switch), `BackBtn` (every back button), `TextBtn` (Skip, Change pace, Just read), `Button` (`size="sm"` for in-card actions; variants primary, accent, soft, outline, onAccent, onAccentOutline), `IconBtn` (always pass `label`), `SectionHead` (an `action` without `onAction` is a plain count). Counts go through `plural(n, word)` (core/format.js). Short messages and Undo use `Platform.toast(text, { icon, action })`, the app's bottom bar. Figures without real data show a dash, never a made-up number. The app uses US spelling (color, favorites).
