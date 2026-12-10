@@ -73,6 +73,7 @@ export function App() {
     toastT.current = setTimeout(() => setToast(null), opts.action ? 4000 : 2400);
   };
   const prevRef = React.useRef('today'); // where a pushed screen was opened from
+  const bookFrom = React.useRef('today'); // the tab a book page was opened from (its Back goes there, even after the reader)
   const paceFrom = React.useRef('upload'); // where Back on "Choose your pace" goes
   const confettiRef = React.useRef(null);
   const scrollRef = React.useRef(null);
@@ -108,6 +109,7 @@ export function App() {
     // entering the plan setup: remember the book's plan as it is now, to put back if the setup is left
     if (data && data.planDraft && !ctxRef.current.planDraft) { const c = ctxRef.current; data = { ...data, draftPrev: PLAN_KEYS.reduce((o, k) => (c[k] !== undefined ? { ...o, [k]: c[k] } : o), {}) }; }
     if (next === 'reader' && !(data ? { ...ctxRef.current, ...data } : ctxRef.current).hasPdf) next = 'book';
+    if (next === 'book' && TABS.includes(screen)) bookFrom.current = screen;
     if (PUSHED.includes(next) || next === 'upload' || (next === 'reminders' && !ctxRef.current.planDraft && !(data && data.planDraft))) prevRef.current = TABS.includes(screen) || screen === 'book' ? screen : prevRef.current || 'today';
     navigate(next, data);
   };
@@ -120,7 +122,7 @@ export function App() {
     else if (screen === 'reminders') navigate(ctx.planDraft ? 'pace' : (TABS.includes(prevRef.current) || prevRef.current === 'book' ? prevRef.current : 'you'));
     else if (screen === 'summary') navigate('reminders');
   };
-  const bookBack = () => navigate(screen === 'book' ? (TABS.includes(prevRef.current) ? prevRef.current : 'today') : (prevRef.current || 'today'));
+  const bookBack = () => navigate(screen === 'book' ? (TABS.includes(bookFrom.current) ? bookFrom.current : 'today') : (prevRef.current || 'today'));
   const update = (data) => setCtx(c => applyHistory(c, data));
 
   // keep each book's progress snapshot in the library (batched, so reading and scrolling stay smooth)
@@ -163,6 +165,7 @@ export function App() {
     selectBook(entry, atPage ? { page: atPage } : {});
     const from = TABS.includes(screen) || screen === 'book' ? screen : 'library';
     if (target === 'pace') { paceFrom.current = from; navigate('pace'); return; }
+    if (target === 'book' && TABS.includes(from)) bookFrom.current = from;
     prevRef.current = from === 'book' && target === 'book' ? 'today' : from;
     navigate(target === 'reader' && entry.paper ? 'book' : target);
   };
@@ -261,7 +264,7 @@ export function App() {
       case 'library':  return <LibraryScreen go={go} ctx={ctx} update={update} openBook={openBook} forget={forget} openModal={openModal} closeModal={closeModal} sel={libSel} setSel={setLibSel} />;
       case 'notes':    return <NotesScreen ctx={ctx} update={update} openBook={openBook} openModal={openModal} closeModal={closeModal} />;
       case 'you':      return <YouScreen go={go} theme={themeMode} setTheme={setThemeMode} openModal={openModal} closeModal={closeModal} account={account} setAccount={setAccount} ctx={ctx} update={update} />;
-      case 'book':     return <PlanScreen key={(ctx.bookId || 's') + ':' + (ctx.planVer || 0)} openModal={openModal} closeModal={closeModal} ctx={ctx} update={update} go={go} restart={restart} hostRef={confettiRef} onBack={bookBack} planBook={planBook} onRemoved={() => { forget(); navigate(TABS.includes(prevRef.current) ? prevRef.current : 'library'); }} />;
+      case 'book':     return <PlanScreen key={(ctx.bookId || 's') + ':' + (ctx.planVer || 0)} openModal={openModal} closeModal={closeModal} ctx={ctx} update={update} go={go} restart={restart} hostRef={confettiRef} onBack={bookBack} planBook={planBook} onRemoved={() => { forget(); navigate(TABS.includes(bookFrom.current) ? bookFrom.current : 'library'); }} />;
       case 'reader':   return <ReaderScreen key={ctx.bookId || 'r'} ctx={ctx} update={update} hostRef={confettiRef} onBack={bookBack} />;
       default:         return null;
     }
