@@ -4,7 +4,7 @@
 import React from 'react';
 import { entryBook } from '../core/books.js';
 import { plural } from '../core/format.js';
-import { HL_KEYS, HL_SWATCH } from '../core/highlights.js';
+import { HL_KEYS, HL_NAMES, HL_SWATCH } from '../core/highlights.js';
 import { Lib, PdfStore, useLib } from '../core/library.js';
 import { Platform } from '../core/platform.js';
 import { BookmarkList } from '../ui/bookmarks.jsx';
@@ -141,7 +141,7 @@ function NoteView({ h, entry, ctx, update, close, openBook }) {
       {!pageNote && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '12px 0 2px' }}>
           <span style={{ flex: 1, fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)' }}>Color</span>
-          {HL_KEYS.map(c => <button key={c} onClick={() => setColor(c)} aria-label={c} aria-pressed={color === c} style={{ width: 26, height: 26, borderRadius: 999, border: 'none', cursor: 'pointer', background: HL_SWATCH[c], boxShadow: color === c ? '0 0 0 2px var(--surface), 0 0 0 4px var(--ink)' : 'none' }} />)}
+          {HL_KEYS.map(c => <button key={c} onClick={() => setColor(c)} aria-label={HL_NAMES[c]} aria-pressed={color === c} style={{ width: 26, height: 26, borderRadius: 999, border: 'none', cursor: 'pointer', background: HL_SWATCH[c], boxShadow: color === c ? '0 0 0 2px var(--surface), 0 0 0 4px var(--ink)' : 'none' }} />)}
         </div>
       )}
 
@@ -159,7 +159,7 @@ function NoteView({ h, entry, ctx, update, close, openBook }) {
 }
 
 // Color groups for Notes → Sort by color. Page notes (no highlighted text) come last.
-const NOTE_GROUPS = [['yellow', 'Yellow'], ['green', 'Green'], ['blue', 'Blue'], ['pink', 'Pink'], ['note', 'Page notes']];
+const NOTE_GROUPS = [...HL_KEYS.map(k => [k, HL_NAMES[k]]), ['note', 'Page notes']];
 
 const noteGroupOf = (h) => !h.text ? 'note' : h.color === 'red' ? 'pink' : (HL_KEYS.includes(h.color) ? h.color : 'yellow');
 

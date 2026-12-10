@@ -1,7 +1,7 @@
 // The reader's own selection bar and highlight bar (Android's text menu is hidden).
 
 import React from 'react';
-import { HL_COLORS, HL_KEYS, HL_SWATCH } from '../core/highlights.js';
+import { HL_COLORS, HL_KEYS, HL_NAMES, HL_SWATCH } from '../core/highlights.js';
 import { Icon } from '../ui/theme.jsx';
 
 // Floating bars over the page (selected text, a tapped highlight). The outer box is positioned by
@@ -19,8 +19,8 @@ function BarSwatches({ color, onColor, right }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 2, paddingBottom: 4, borderBottom: '1px solid var(--line)', margin: '0 6px' }}>
       {HL_KEYS.map(c => (
-        <button key={c} onClick={() => onColor(c)} aria-label={`Highlight ${c}`} aria-pressed={c === color}
-          style={{ width: 28, height: 28, borderRadius: 999, border: 'none', padding: 0, cursor: 'pointer', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <button key={c} onClick={() => onColor(c)} aria-label={`Highlight ${HL_NAMES[c].toLowerCase()}`} aria-pressed={c === color}
+          style={{ width: 26, height: 28, borderRadius: 999, border: 'none', padding: 0, cursor: 'pointer', background: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <span style={{ width: 18, height: 18, borderRadius: 999, background: HL_SWATCH[c], boxShadow: c === color ? '0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink)' : 'inset 0 0 0 1px rgba(0,0,0,0.08)', transition: 'box-shadow .15s' }} />
         </button>
       ))}
@@ -49,7 +49,7 @@ const barLink = { height: 28, padding: '0 8px', borderRadius: 999, border: 'none
 export const SelectionBar = React.forwardRef(function SelectionBar({ color, onPress, onColor, onSearch, onHighlight, onCopy, onNote, onSelectAll, onShare, onSpeak }, ref) {
   return (
     <FloatBar ref={ref} label="Selected text" onPress={onPress}>
-      <BarSwatches color={color} onColor={onColor} right={<button onClick={onSearch} style={barLink}><Icon name="search" size={14} />Search in book</button>} />
+      <BarSwatches color={color} onColor={onColor} right={<button onClick={onSearch} style={barLink}><Icon name="search" size={14} />Search</button>} />
       <BarActs color={color} acts={[
         ['highlighter', 'Highlight', onHighlight, 'hl'],
         ['copy', 'Copy', onCopy],

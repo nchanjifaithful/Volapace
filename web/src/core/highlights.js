@@ -1,11 +1,13 @@
 // Highlight colours and geometry (page-relative rects, merged into one bar per line).
 
 // Highlighter colours (older highlights saved as "red" show as pink)
-export const HL_KEYS = ['yellow', 'green', 'blue', 'pink'];
+export const HL_KEYS = ['yellow', 'orange', 'green', 'blue', 'purple', 'pink'];
 
-export const HL_COLORS = { yellow: 'rgba(255,214,0,0.45)', green: 'rgba(52,199,89,0.32)', blue: 'rgba(10,132,255,0.24)', pink: 'rgba(255,45,135,0.24)', red: 'rgba(255,45,135,0.24)' };
+export const HL_NAMES = { yellow: 'Yellow', orange: 'Orange', green: 'Green', blue: 'Blue', purple: 'Purple', pink: 'Pink' };
 
-export const HL_SWATCH = { yellow: '#FFD600', green: '#34C759', blue: '#0A84FF', pink: '#FF2D87', red: '#FF2D87' };
+export const HL_COLORS = { yellow: 'rgba(255,214,0,0.45)', orange: 'rgba(255,149,0,0.34)', green: 'rgba(52,199,89,0.32)', blue: 'rgba(10,132,255,0.24)', purple: 'rgba(175,82,222,0.26)', pink: 'rgba(255,45,135,0.24)', red: 'rgba(255,45,135,0.24)' };
+
+export const HL_SWATCH = { yellow: '#FFD600', orange: '#FF9500', green: '#34C759', blue: '#0A84FF', purple: '#AF52DE', pink: '#FF2D87', red: '#FF2D87' };
 
 // Selection rectangles (0–1 of the page) → one clean bar per line. A text layer gives a ragged pile of
 // rects (one per span, overlapping, uneven heights) that look striped when drawn; rects on the same line

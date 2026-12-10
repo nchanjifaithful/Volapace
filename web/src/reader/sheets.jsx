@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { plural } from '../core/format.js';
-import { HL_KEYS, HL_SWATCH } from '../core/highlights.js';
+import { HL_KEYS, HL_NAMES, HL_SWATCH } from '../core/highlights.js';
 import { pdfOutline } from './text.js';
 import { Button, Chip, Icon, IconBtn, Segmented, Toggle } from '../ui/theme.jsx';
 
@@ -180,7 +180,7 @@ export function NoteSheet({ hl, isNew, onSave, onDelete, onClose }) {
         style={{ width: '100%', boxSizing: 'border-box', resize: 'none', padding: 14, borderRadius: 16, border: '1px solid var(--line)', background: 'var(--surface)', outline: 'none', fontFamily: 'var(--font-ui)', fontSize: 15, lineHeight: 1.45, color: 'var(--ink)' }} />
       {pageNote ? <div style={{ height: 18 }} /> : <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '12px 0 16px' }}>
         <span style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--ink-2)', flex: 1 }}>Color</span>
-        {HL_KEYS.map(c => <button key={c} onClick={() => setColor(c)} aria-label={c} style={{ width: 28, height: 28, borderRadius: 999, border: 'none', cursor: 'pointer', background: HL_SWATCH[c], boxShadow: color === c ? '0 0 0 2px var(--surface), 0 0 0 4px var(--ink)' : 'none' }} />)}
+        {HL_KEYS.map(c => <button key={c} onClick={() => setColor(c)} aria-label={HL_NAMES[c]} aria-pressed={color === c} style={{ width: 28, height: 28, borderRadius: 999, border: 'none', cursor: 'pointer', background: HL_SWATCH[c], boxShadow: color === c ? '0 0 0 2px var(--surface), 0 0 0 4px var(--ink)' : 'none' }} />)}
       </div>}
       <div style={{ display: 'flex', gap: 10 }}>
         <Button variant="soft" style={{ flex: 1 }} onClick={isNew ? onClose : onDelete}>{isNew ? 'Cancel' : pageNote ? 'Delete note' : 'Remove highlight'}</Button>
