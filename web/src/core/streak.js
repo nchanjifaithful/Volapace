@@ -49,6 +49,17 @@ export function useSavers(ctx, risk) {
   return { frozenDates: [...new Set([...(ctx.frozenDates || []), ...risk.missed])].sort(), streakSavers: saversOf(ctx) - risk.need };
 }
 
+// The streak you can share: the one running now, or the one that just ended (dated its last day). An
+// older streak is over and can't be shared. { n, end, live } or null.
+export function streakShare(ctx) {
+  const set = doneSet(ctx), n = streakCount(set);
+  if (n) return { n, end: set.has(dayISO(TODAY)) ? TODAY : shiftDay(TODAY, -1), live: true };
+  const last = [...set].sort().pop();
+  if (!last) return null;
+  const end = new Date(last + 'T00:00:00');
+  return { n: runEnding(set, end), end, live: false };
+}
+
 // Count a day toward the shared streak, remembering which book was read.
 export function streakPatch(ctx, bookId) {
   const today = dayISO(TODAY);

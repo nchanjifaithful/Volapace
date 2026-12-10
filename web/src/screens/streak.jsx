@@ -4,7 +4,8 @@ import React from 'react';
 import { plural } from '../core/format.js';
 import { Platform, blobToB64 } from '../core/platform.js';
 import { lifetimeStats } from '../core/stats.js';
-import { SAVERS_MAX, SAVER_EVERY, saversOf } from '../core/streak.js';
+import { SAVERS_MAX, SAVER_EVERY, saversOf, streakShare } from '../core/streak.js';
+import { shortDate } from '../core/dates.js';
 import { CARD_THEMES, StreakCardView, cardBlob, drawStreakCard } from './streak-card.jsx';
 import { ScreenTop } from '../ui/layout.jsx';
 import { Button, Icon, ProgressBar, SP } from '../ui/theme.jsx';
@@ -23,6 +24,8 @@ export function StreakScreen({ ctx, update, onBack, account }) {
   const [busy, setBusy] = React.useState('');
   const [note, setNote] = React.useState('');
   const s = lifetimeStats(ctx);
+  // only the streak running now can be shared, or the one that just ended (dated its last day)
+  const sh = streakShare(ctx) || { n: 0, end: new Date(), live: true };
   const savers = saversOf(ctx);
   const pick = (k) => { setTheme(k); update && update({ cardTheme: k }); };
   const flash = (m) => { setNote(m); setTimeout(() => setNote(''), 2200); };
@@ -31,7 +34,7 @@ export function StreakScreen({ ctx, update, onBack, account }) {
     setBusy('save');
     try {
       const blob = await cardBlob(await drawStreakCard(ctx, theme, account));
-      const ok = await Platform.saveFile(`volapace-streak-${s.streak}.png`, 'image/png', await blobToB64(blob));
+      const ok = await Platform.saveFile(`volapace-streak-${sh.n}.png`, 'image/png', await blobToB64(blob));
       if (ok) flash('Image saved');
     } catch (e) { flash('Couldn’t create the image'); }
     setBusy('');
@@ -40,14 +43,15 @@ export function StreakScreen({ ctx, update, onBack, account }) {
     setBusy('share');
     try {
       const blob = await cardBlob(await drawStreakCard(ctx, theme, account));
-      await Platform.shareFile(`volapace-streak-${s.streak}.png`, 'image/png', await blobToB64(blob), `${s.streak}-day reading streak on Volapace`);
+      await Platform.shareFile(`volapace-streak-${sh.n}.png`, 'image/png', await blobToB64(blob), sh.live ? `${sh.n}-day reading streak on Volapace` : `${sh.n}-day reading streak on Volapace, ${shortDate(sh.end)}`);
     } catch (e) { flash('Couldn’t create the image'); }
     setBusy('');
   };
 
   return (
     <div ref={rootRef} style={{ minHeight: '100%', padding: 'calc(var(--sat) + 16px) 20px calc(var(--sab) + 20px)', boxSizing: 'border-box', position: 'relative', display: 'flex', flexDirection: 'column' }}>
-      <ScreenTop back={onBack} step={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600, color: 'var(--sage)' }}><Icon name="flame" size={15} />{plural(s.streak, 'day')} and counting</span>} title="Share your streak" sub="Pick a color, then save the card or send it." />
+      <ScreenTop back={onBack} step={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600, color: sh.live ? 'var(--sage)' : 'var(--ink-2)' }}><Icon name="flame" size={15} />{sh.live ? `${plural(sh.n, 'day')} and counting` : `Ended ${shortDate(sh.end)}`}</span>}
+        title={sh.live ? 'Share your streak' : `Your ${sh.n}-day streak`} sub={sh.live ? 'Pick a color, then save the card or send it.' : 'It ended, but you can still share it, dated its last day. Read today to start a new one.'} />
 
       <div key={theme} style={{ width: 320 * scale, height: 400 * scale, marginBottom: SP.card, animation: 'pop .3s cubic-bezier(.2,1.1,.4,1)', borderRadius: 22 * scale }}>
         <div style={{ transform: `scale(${scale})`, transformOrigin: '0 0' }}><StreakCardView ctx={ctx} theme={theme} account={account} /></div>

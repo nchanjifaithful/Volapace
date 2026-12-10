@@ -7,7 +7,7 @@ import { timeParts } from '../core/format.js';
 import { Lib, PdfStore, currentBook } from '../core/library.js';
 import { TODAY } from '../core/platform.js';
 import { lifetimeStats } from '../core/stats.js';
-import { doneSet } from '../core/streak.js';
+import { doneSet, streakShare } from '../core/streak.js';
 import { BookCover } from '../ui/covers.jsx';
 import { Brand, LOGO_FLAT, LOGO_PATHS } from '../ui/logo.jsx';
 import { Icon } from '../ui/theme.jsx';
@@ -20,10 +20,19 @@ export const CARD_THEMES = {
   paper: { label: 'Paper', bg: '#F6F2EA', fg: '#141414', sub: 'rgba(20,20,20,0.6)', off: 'rgba(20,20,20,0.08)', check: '#F6F2EA', line: 'rgba(20,20,20,0.12)', accent: '#D90429' },
 };
 
-function weekDays(ctx) {
+// the week ending on the card's day (today, or the last day of a streak that just ended)
+function weekDays(ctx, end = TODAY) {
   const set = doneSet(ctx), L = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-  return Array.from({ length: 7 }, (_, i) => { const d = new Date(TODAY); d.setDate(d.getDate() + i - 6); return { l: L[d.getDay()], done: set.has(dayISO(d)) }; });
+  return Array.from({ length: 7 }, (_, i) => { const d = new Date(end); d.setDate(d.getDate() + i - 6); return { l: L[d.getDay()], done: set.has(dayISO(d)) }; });
 }
+
+// The streak on the card: the one running now, or the one that just ended (with its own date)
+function cardStreak(ctx) {
+  const sh = streakShare(ctx);
+  return sh ? { n: sh.n, end: sh.live ? TODAY : sh.end } : { n: 0, end: TODAY };
+}
+
+const cardDate = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
 // The books you're reading (open book first, then most recently opened). Falls back to the open book.
 function readingNow(ctx) {
@@ -71,7 +80,7 @@ const CARD_NAME = { top: 82, lh: 17, size: 14, maxW: 130 };
 const cardName = (account) => ((account && account.name) || '').trim();
 
 export function StreakCardView({ ctx, theme, account }) {
-  const t = CARD_THEMES[theme], s = lifetimeStats(ctx), wk = weekDays(ctx);
+  const t = CARD_THEMES[theme], s = lifetimeStats(ctx), cs = cardStreak(ctx), wk = weekDays(ctx, cs.end);
   const books = readingNow(ctx), c = books[0];
   const dot = t.accent || t.fg, P = CARD.pad, C = CARD.covers;
   const abs = (top, extra = {}) => ({ position: 'absolute', top, left: P, ...extra });
@@ -80,10 +89,10 @@ export function StreakCardView({ ctx, theme, account }) {
     <div data-om-raster="true" style={{ position: 'relative', width: 320, height: 400, borderRadius: 22, background: t.bg, color: t.fg, fontFamily: 'var(--font-ui)', overflow: 'hidden' }}>
       <div style={abs(20, { right: P, display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: 22 })}>
         <Brand logo={22} size={17} color={t.fg} variant={theme === 'paper' ? 'color' : 'white'} bookmark={t.bg} />
-        <span style={{ fontSize: 11, color: t.sub }}>{TODAY.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+        <span style={{ fontSize: 11, color: t.sub }}>{cardDate(cs.end)}</span>
       </div>
       <div style={abs(CARD.num.top, { display: 'flex', alignItems: 'flex-end', gap: 10 })}>
-        <span style={{ fontWeight: 600, fontSize: CARD.num.size, lineHeight: `${CARD.num.size}px`, letterSpacing: -3 }}>{s.streak}</span>
+        <span style={{ fontWeight: 600, fontSize: CARD.num.size, lineHeight: `${CARD.num.size}px`, letterSpacing: -3 }}>{cs.n}</span>
         <span style={{ fontSize: 14, lineHeight: '17px', paddingBottom: 9, color: t.sub }}>day<br />reading streak</span>
       </div>
       {cardName(account) && <div style={{ position: 'absolute', top: CARD_NAME.top, right: P, maxWidth: CARD_NAME.maxW, fontWeight: 600, fontSize: CARD_NAME.size, lineHeight: `${CARD_NAME.lh}px`, textAlign: 'right', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cardName(account)}</div>}
@@ -177,7 +186,7 @@ function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x 
 
 export async function drawStreakCard(ctx, theme, account) {
   await document.fonts.ready;
-  const t = CARD_THEMES[theme], s = lifetimeStats(ctx), wk = weekDays(ctx);
+  const t = CARD_THEMES[theme], s = lifetimeStats(ctx), cs = cardStreak(ctx), wk = weekDays(ctx, cs.end);
   const books = readingNow(ctx), c = books[0];
   const K = 1080 / 320, W = 1080, H = 1350, P = CARD.pad * K, C = CARD.covers;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
@@ -212,11 +221,11 @@ export async function drawStreakCard(ctx, theme, account) {
   g.restore();
   g.font = `800 ${17 * K}px "Bricolage Grotesque", Geist, sans-serif`; g.fillStyle = t.fg; g.textBaseline = 'middle'; ls(-0.6 * K);
   g.fillText('Volapace', P + lw + 5 * K, 31.5 * K); ls(0);
-  text(TODAY.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), W - P, 25, 11, 12, t.sub, 400, 'right');
+  text(cardDate(cs.end), W - P, 25, 11, 12, t.sub, 400, 'right');
 
   // streak number + "day / reading streak"
   const N = CARD.num;
-  g.font = `600 ${N.size * K}px ${UI}`; ls(-3 * K); const num = String(s.streak); const nw = g.measureText(num).width;
+  g.font = `600 ${N.size * K}px ${UI}`; ls(-3 * K); const num = String(cs.n); const nw = g.measureText(num).width;
   text(num, P, N.top, N.size, N.size, t.fg, 600); ls(0);
   text('day', P + nw + 10 * K, N.top + N.size - 9 - 34, 14, 17, t.sub);
   text('reading streak', P + nw + 10 * K, N.top + N.size - 9 - 17, 14, 17, t.sub);
