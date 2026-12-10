@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { entryBook } from '../core/books.js';
+import { dayISO } from '../core/dates.js';
 import { plural } from '../core/format.js';
 import { PdfStore, useLib } from '../core/library.js';
 import { behindOf, bookDoneToday, catchUpSteps, bookPagesToday, chaptersFor, paperLogged, readInRange } from '../core/plan.js';
@@ -135,11 +136,18 @@ function FreeTile({ ctx, b, onClick }) {
   return <BookTile book={b} title={b.title} pct={readP / total * 100} badge={`${readP}/${total}`} tone={today ? 'done' : 'free'} status={today ? `${plural(today, 'page')} today` : readP ? `${plural(total - readP, 'page')} left` : 'Not started'} onClick={onClick} />;
 }
 
-// The Today heading: a greeting for the time of day, with the first name when there is one. Kept in one
-// function so a smarter source of greetings can replace it later.
+// The day the app was last opened before this launch (read once, then set to today). Coming back on a
+// later day is greeted with "Welcome back".
+const LAST_OPEN = (() => {
+  try { const v = localStorage.getItem('vp_last_open'); localStorage.setItem('vp_last_open', dayISO(TODAY)); return v; } catch (e) { return null; }
+})();
+
+// The Today heading: "Welcome back" on the first visit of a new day, otherwise a greeting for the time of
+// day; with the first name when there is one. Kept in one function so a smarter source can replace it.
 function greeting(account, now = new Date()) {
   const h = now.getHours();
-  const part = h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : h >= 17 && h < 22 ? 'Good evening' : 'Good night';
+  const back = !!LAST_OPEN && LAST_OPEN < dayISO(TODAY);
+  const part = back ? 'Welcome back' : h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : h >= 17 && h < 22 ? 'Good evening' : 'Good night';
   const first = ((account && account.name) || '').trim().split(/\s+/)[0];
   return first ? `${part}, ${first}` : part;
 }
