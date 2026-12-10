@@ -177,7 +177,7 @@ export function ProgressScreen({ ctx = {}, go, update, openModal, closeModal }) 
               ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 500, color: 'var(--ink-2)', whiteSpace: 'nowrap' }}><span style={{ width: 14, borderTop: '1.5px dashed var(--ink-3)' }} />{tm.hasAvg ? 'Daily average' : 'Daily target'} <b style={{ fontWeight: 600, color: 'var(--ink)' }}>{target} min</b></span>
               : avgDay != null && <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--ink-2)', whiteSpace: 'nowrap' }}>{avgDay} min a day on average</span>}
           </div>
-          <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: `repeat(${bars.length}, 1fr)`, gap: range === 'year' ? 4 : 8, alignItems: 'end' }}>
+          <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: `repeat(${bars.length}, 1fr)`, gap: range === 'year' ? 4 : 6, alignItems: 'end' }}>
             {bars.map((d, i) => {
               const future = i > curIdx, cur = i === curIdx, on = anyBar && selIdx === i && !future;
               const h = d.v ? Math.max(6, d.v / chartMax * 100) : 0;
@@ -185,7 +185,7 @@ export function ProgressScreen({ ctx = {}, go, update, openModal, closeModal }) 
               return (
                 <button key={i} onClick={() => !future && setSel(i)} aria-label={`${barName(i)}: ${fmtTime(d.v)}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, background: 'none', border: 'none', padding: 0, cursor: future ? 'default' : 'pointer', minWidth: 0 }}>
                   <span style={{ height: 14, fontFamily: 'var(--font-ui)', fontSize: 10.5, fontWeight: 600, color: cur ? 'var(--sage)' : 'var(--ink-2)', whiteSpace: 'nowrap' }}>{future ? '' : shortTime(d.v)}</span>
-                  <div style={{ position: 'relative', width: '100%', maxWidth: 30, height: 100, borderRadius: 10, background: future ? 'transparent' : 'var(--fill)', border: future ? '1px solid var(--line)' : 'none', boxSizing: 'border-box', overflow: 'hidden', outline: on && !cur ? '1.5px solid var(--ink)' : 'none', outlineOffset: 1 }}>
+                  <div style={{ position: 'relative', width: '100%', maxWidth: range === 'year' ? 24 : 48, height: 100, borderRadius: 10, background: future ? 'transparent' : 'var(--fill)', border: future ? '1px solid var(--line)' : 'none', boxSizing: 'border-box', overflow: 'hidden', outline: on && !cur ? '1.5px solid var(--ink)' : 'none', outlineOffset: 1 }}>
                     <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${h}%`, background: fill, borderRadius: 10, transformOrigin: 'bottom', animation: `barRise .5s cubic-bezier(.2,.8,.2,1) ${i * 0.03}s both` }} />
                   </div>
                   <span style={{ fontFamily: 'var(--font-ui)', fontSize: range === 'year' ? 9.5 : 11, fontWeight: cur ? 600 : 500, color: cur ? 'var(--sage)' : 'var(--ink-3)' }}>{range === 'year' ? d.m[0] : d.m}</span>
