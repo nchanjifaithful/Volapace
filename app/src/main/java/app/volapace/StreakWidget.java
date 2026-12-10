@@ -49,6 +49,7 @@ public class StreakWidget extends AppWidgetProvider {
     /** Redraw every Volapace widget (new data, or a cover that just finished rendering). */
     static void refreshAll(Context c) {
         try { refresh(c); } catch (Throwable ignored) {}
+        try { TodayWidget.refresh(c); } catch (Throwable ignored) {}
     }
 
     static void refresh(Context c) {

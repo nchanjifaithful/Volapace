@@ -3,5 +3,6 @@
     <string name="open_with">Volapace Reader</string>
     <string name="channel_reminders">Reading reminders</string>
     <string name="channel_reminders_desc">Your daily nudge and streak rescue</string>
+    <string name="widget_today_desc">Today\'s reading and your reminder time</string>
     <string name="widget_desc">Your reading streak and this week at a glance</string>
 </resources>

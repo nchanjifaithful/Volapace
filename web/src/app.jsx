@@ -7,6 +7,7 @@ import { Lib, PdfStore, clearBook, pickBook } from './core/library.js';
 import { activeBooks, freeBooks, startPageOf } from './core/plan.js';
 import { Platform, TODAY } from './core/platform.js';
 import { reminderPayload } from './core/notify.js';
+import { widgetToday } from './core/today.js';
 import { applyHistory } from './core/stats.js';
 import { doneSet } from './core/streak.js';
 import { ReaderScreen } from './reader/reader.jsx';
@@ -207,15 +208,15 @@ export function App() {
   }, []);
 
   // ── reminders (local notifications, scheduled by the Android shell; what they say: core/notify.js) ──
-  React.useEffect(() => {
+  React.useEffect(() => { const timer = setTimeout(() => { // batched: reading changes pages often
     const active = activeBooks(ctx), first = active[0];
     const done = [...doneSet(ctx)].sort();
     Platform.setReminder(reminderPayload(ctx));
     // the covers of the books being read (plans first), for the widget; `total` lets it show +N for the rest
     const all = [...active.map(b => b.entry), ...freeBooks(ctx, new Set(active.map(b => b.entry.id))).map(b => b.entry)];
     Platform.setWidget({ days: done.slice(-400), frozen: (ctx.frozenDates || []).slice(-60), book: first ? first.plan.title : '', total: all.length,
-      covers: all.slice(0, 3).map(e => ({ id: e.id, title: e.title || '', paper: !!e.paper })) });
-  }, [ctx.notify, ctx.quiet, ctx.doneDates, ctx.bookId, ctx.days, ctx.doneDays, ctx.finishedAt, ctx.paused, ctx.planDraft, ctx.restDays, ctx.planVer, ctx.planDays, ctx.skip, ctx.goalType, ctx.minutes, ctx.title, ctx.frozenDates, ctx.streakSavers]);
+      covers: all.slice(0, 3).map(e => ({ id: e.id, title: e.title || '', paper: !!e.paper })), today: widgetToday(ctx, Lib.list()) });
+  }, 800); return () => clearTimeout(timer); }, [ctx.readPages, ctx.paperDay, ctx.page, ctx.notify, ctx.quiet, ctx.doneDates, ctx.bookId, ctx.days, ctx.doneDays, ctx.finishedAt, ctx.paused, ctx.planDraft, ctx.restDays, ctx.planVer, ctx.planDays, ctx.skip, ctx.goalType, ctx.minutes, ctx.title, ctx.frozenDates, ctx.streakSavers]);
 
   // A reminder or widget about one book opens that book: the reader at the page to read (or the book page
   // for a paper book); a book that's gone falls back to Today. Not during the first run or a plan setup.

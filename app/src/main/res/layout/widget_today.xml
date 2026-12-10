@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Today widget: the next reading to do. Same card as the streak widget (flat red, logo and name on top,
+     the book's cover in the empty top-right corner), then the task, a slim progress bar and the reminder time.
+     Only RemoteViews-safe views: LinearLayout, FrameLayout, TextView, ImageView, ProgressBar. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/t_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="14dp"
+    android:background="@drawable/widget_bg">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_notification" android:contentDescription="@null" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp"
+                    android:text="@string/app_name" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
+            </LinearLayout>
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <TextView android:id="@+id/t_kicker" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="" android:textColor="#C8FFFFFF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+            <TextView android:id="@+id/t_task" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="1dp"
+                android:text="" android:textColor="#FFFFFF" android:textSize="20sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end" android:includeFontPadding="false" />
+            <TextView android:id="@+id/t_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp"
+                android:text="" android:textColor="#C8FFFFFF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+        </LinearLayout>
+
+        <!-- the book's cover, drawn at the size that fits (top-aligned, in the corner beside the name) -->
+        <ImageView android:id="@+id/t_cover" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="top" android:layout_marginStart="10dp"
+            android:scaleType="center" android:visibility="gone" android:contentDescription="@null" />
+    </LinearLayout>
+
+    <ProgressBar android:id="@+id/t_bar" style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent" android:layout_height="5dp" android:layout_marginTop="10dp"
+        android:max="100" android:progress="0" android:progressDrawable="@drawable/widget_progress" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp">
+        <TextView android:id="@+id/t_when" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:text="" android:textColor="#C8FFFFFF" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/t_more" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
+            android:text="" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" android:maxLines="1" />
+    </LinearLayout>
+</LinearLayout>

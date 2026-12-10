@@ -91,7 +91,7 @@ export const Platform = (() => {
     },
     setReminder(cfg) { if (N) N.setReminder(JSON.stringify(cfg)); else window.__vpReminders = cfg; }, // (kept for testing in a browser)
     // Home-screen streak widget: the days the goal was met (the widget works out the streak itself)
-    setWidget(data) { if (N && N.setWidget) N.setWidget(JSON.stringify(data)); },
+    setWidget(data) { if (N && N.setWidget) N.setWidget(JSON.stringify(data)); else window.__vpWidget = data; }, // (kept for testing in a browser)
     // Pick a CSV / JSON export to import. Resolves with { name, text } or null.
     pickText() {
       if (N && N.pickText) return call((id) => N.pickText(id));
