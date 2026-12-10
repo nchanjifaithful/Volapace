@@ -4,7 +4,7 @@ import React from 'react';
 import { entryBook } from '../core/books.js';
 import { plural } from '../core/format.js';
 import { PdfStore, useLib } from '../core/library.js';
-import { behindOf, bookDoneToday, bookPagesToday, chaptersFor, paperLogged, readInRange } from '../core/plan.js';
+import { behindOf, bookDoneToday, catchUpSteps, bookPagesToday, chaptersFor, paperLogged, readInRange } from '../core/plan.js';
 import { todayLayout } from '../core/today.js';
 import { TODAY } from '../core/platform.js';
 import { bookSecsToday } from '../core/stats.js';
@@ -12,7 +12,7 @@ import { doneSet } from '../core/streak.js';
 import { BookCover } from '../ui/covers.jsx';
 import { Avatar, SCREEN_PAD } from '../ui/layout.jsx';
 import { Brand } from '../ui/logo.jsx';
-import { StreakWeek } from '../ui/progress.jsx';
+import { CatchUpSteps, StreakWeek } from '../ui/progress.jsx';
 import { HScroll, Icon, ProgressBar, SearchBar, SectionHead } from '../ui/theme.jsx';
 
 export function TodayScreen({ go, ctx = {}, account, openBook }) {
@@ -196,10 +196,12 @@ function TodayCard({ ctx, b, featured, onRead, onPlan }) {
           {behind ? `Catch up ${plural(behind.pages, 'page')}` : done ? 'All caught up' : isTime ? `Read ${plan.minutes} minutes` : plan.goalType === 'chapters' && ch ? ch : `Read ${d.count} page${d.count === 1 ? "" : "s"}`}
         </div>
         <div style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: sub, marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{plan.title} &middot; p. {behind ? behind.from : d.from}&ndash;{behind ? behind.to : d.to}</div>
+        {/* catching up: a step per day owed, so finishing a missed day visibly moves on to the next */}
+        {behind ? <CatchUpSteps steps={catchUpSteps(s)} on={featured} style={{ marginTop: 10 }} /> : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
           <div style={{ flex: 1 }}><ProgressBar value={pct} height={5} track={featured ? 'rgba(255,255,255,0.25)' : 'var(--track-off)'} fill={featured ? '#fff' : 'var(--sage)'} /></div>
-          <span style={{ fontFamily: 'var(--font-ui)', fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{isTime && !behind ? `${mins}/${plan.minutes} min` : `${read}/${goalN}`}</span>
-        </div>
+          <span style={{ fontFamily: 'var(--font-ui)', fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{isTime ? `${mins}/${plan.minutes} min` : `${read}/${goalN}`}</span>
+        </div>)}
         {done && !behind && <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: sub, marginTop: 4 }}>Day {plan.day} next{isTime ? '' : ` · ${plural(d.count, 'page')}`}{read > 0 ? ' · reading ahead' : ''}</div>}
       </div>
       </div>

@@ -62,6 +62,33 @@ export function StreakWeek({ ctx, compact, style = {} }) {
   );
 }
 
+// ── Catching up: one segment per day owed ─────────────────────
+// Finished days are full, the day being read fills as you go, the rest wait. The last segment is today's
+// own reading when today is a reading day. `on` picks colours for the red feature card.
+export function CatchUpSteps({ steps, on, style = {} }) {
+  if (!steps) return null;
+  const track = on ? 'rgba(255,255,255,0.25)' : 'var(--track-off)', fill = on ? '#fff' : 'var(--amber)';
+  const step = Math.min(steps.total, steps.done + 1);
+  return (
+    <div style={style}>
+      <div role="progressbar" aria-label="Catch-up days" aria-valuemin={0} aria-valuemax={steps.total} aria-valuenow={steps.done} style={{ display: 'flex', gap: 4 }}>
+        {Array.from({ length: steps.total }, (_, i) => {
+          const w = i < steps.done ? 100 : i === steps.done ? steps.cur * 100 : 0;
+          return (
+            <div key={i} style={{ flex: 1, height: 6, borderRadius: 999, background: track, overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: `${w}%`, background: fill, borderRadius: 999, transition: 'width .5s cubic-bezier(.2,.8,.2,1)' }} />
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 6, fontFamily: 'var(--font-ui)', fontSize: 12, fontWeight: 600, color: on ? '#fff' : 'var(--ink-2)', fontVariantNumeric: 'tabular-nums' }}>
+        <span>Day {step} of {steps.total}{step === steps.total && steps.ownLast ? ' · today' : ''}</span>
+        <span style={{ fontWeight: 500, opacity: on ? 0.85 : 1 }}>{steps.day ? `${steps.read}/${steps.day.count} pages` : ''}</span>
+      </div>
+    </div>
+  );
+}
+
 // ── Continue-reading progress card ────────────────────────────
 export function ProgressCard({ book, page, total, onClick, style = {} }) {
   page = Math.max(0, Math.min(total, page));

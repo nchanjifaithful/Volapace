@@ -314,6 +314,18 @@ export function owedOf(s) {
 }
 
 // Page ranges typed as text ("1-3, 7") ↔ sorted page lists
+// Catching up as steps: one per plan day owed today (the missed days, then today's own reading), with the
+// days already finished today filled in. The step being read fills as its pages are ticked, so finishing a
+// missed day moves straight on to the next one. Null when the plan isn't behind.
+export function catchUpSteps(s) {
+  const b = behindOf(s);
+  if (!b) return null;
+  const done = s.doneDays || 0, sched = planSchedule(s), d = sched[done];
+  const read = !d ? 0 : s.hasPdf ? readInRange(s, d.from, d.to) : paperLogged(s, done);
+  const finished = doneTodayCount(s);
+  return { total: finished + (b.upTo - done + 1), done: finished, cur: d ? Math.min(1, read / Math.max(1, d.count)) : 0, read, day: d, ownLast: b.ownDay };
+}
+
 export function parseRanges(txt, total) {
   const out = [];
   txt.split(/[,\s]+/).forEach(part => {

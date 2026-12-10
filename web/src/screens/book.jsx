@@ -5,7 +5,7 @@ import React from 'react';
 import { dayISO, fmtDate, isoDate, shiftDay, shortDate } from '../core/dates.js';
 import { plural } from '../core/format.js';
 import { Lib, PdfStore, currentBook, isFav, setFav, useChapters, useLib } from '../core/library.js';
-import { PAGES_PER_HOUR, PLAN_FIELDS, addReadingDays, behindOf, finishOf, replanFrom, bookPagesToday, chaptersFor, finishDates, hasPlan, paperLogged, planOf, planSchedule, readInRange, readSet, readingDaysFrom, readingDaysUntil, readingList, reanchor, restDaysOf, startPageOf, withCh } from '../core/plan.js';
+import { PAGES_PER_HOUR, PLAN_FIELDS, addReadingDays, behindOf, catchUpSteps, finishOf, replanFrom, bookPagesToday, chaptersFor, finishDates, hasPlan, paperLogged, planOf, planSchedule, readInRange, readSet, readingDaysFrom, readingDaysUntil, readingList, reanchor, restDaysOf, startPageOf, withCh } from '../core/plan.js';
 import { Platform, TODAY } from '../core/platform.js';
 import { bookSecsToday, readingPace } from '../core/stats.js';
 import { doneSet, markTodayDone, streakCount, todayIsDone } from '../core/streak.js';
@@ -14,6 +14,7 @@ import { MaxDaysNote } from './pace.jsx';
 import { ScheduleSection } from './schedule.jsx';
 import { BookmarkList } from '../ui/bookmarks.jsx';
 import { BookCover } from '../ui/covers.jsx';
+import { CatchUpSteps } from '../ui/progress.jsx';
 import { NumField } from '../ui/fields.jsx';
 import { BottomSheet, ChoicePopup, SheetHeader } from '../ui/sheets.jsx';
 import { Button, Card, Icon, ProgressBar, READ_GREEN, Ring, SectionHead, Segmented, TextBtn, fireConfetti } from '../ui/theme.jsx';
@@ -226,7 +227,7 @@ function PlanBody({ ctx, update, go, restart, hostRef, chs, openModal, closeModa
             </div>
           </div>
         )}
-        {behind && <BehindCard b={behind} fin={finishDates(ctx, behind)} onRead={ctx.hasPdf ? () => go('reader', { page: startPageOf(ctx) }) : null} onAdjust={adjust} />}
+        {behind && <BehindCard b={behind} steps={catchUpSteps(ctx)} fin={finishDates(ctx, behind)} onRead={ctx.hasPdf ? () => go('reader', { page: startPageOf(ctx) }) : null} onAdjust={adjust} />}
         {focus >= 0 && (
           <HeroDay ahead={todayDone} hasPdf={ctx.hasPdf} chs={chs} i={focus} N={N} goal={goal} range={ranges[focus]} date={dayDate(focus)}
             isTime={isTime} minutes={plan.minutes} chapterGoal={plan.goalType === 'chapters'}
@@ -435,7 +436,7 @@ function RecalibrateSheet({ ctx, update, close }) {
 
 // Shown on the book page when reading days went by without the plan moving on: how far behind,
 // what to read to catch up, and what that does to the finish date.
-function BehindCard({ b, fin, onRead, onAdjust }) {
+function BehindCard({ b, steps, fin, onRead, onAdjust }) {
   const n = b.days, s = n === 1 ? '' : 's';
   return (
     <div style={{ padding: 16, borderRadius: 'var(--card-radius)', background: 'var(--amber-soft)', border: '1px solid var(--amber-ring)', animation: 'fadeUp .3s cubic-bezier(.2,.8,.2,1)' }}>
@@ -446,7 +447,8 @@ function BehindCard({ b, fin, onRead, onAdjust }) {
           <div style={{ fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2, lineHeight: 1.4 }}>{n === 1 ? 'A reading day went by' : `${n} reading days went by`} without finishing {n === 1 ? 'its' : 'their'} pages.</div>
         </div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', marginTop: 14, padding: '10px 0', borderRadius: 14, background: 'var(--surface)', border: '1px solid var(--line)' }}>
+      <CatchUpSteps steps={steps} style={{ marginTop: 14 }} />
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', marginTop: 12, padding: '10px 0', borderRadius: 14, background: 'var(--surface)', border: '1px solid var(--line)' }}>
         {[[`p. ${b.from}–${b.to}`, `${plural(b.pages, 'page')} to catch up`], [shortDate(fin.late), fin.daysLeft > 0 ? `finish, not ${shortDate(fin.planned)}` : 'finish at this pace']].map(([v, l], i) => (
           <div key={i} style={{ textAlign: 'center', borderLeft: i ? '1px solid var(--line)' : 'none', padding: '0 6px', minWidth: 0 }}>
             <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15.5, color: 'var(--ink)', letterSpacing: -0.2, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{v}</div>
