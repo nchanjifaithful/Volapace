@@ -130,7 +130,7 @@ function FreeTile({ ctx, b, onClick }) {
   const s = b.snap || {}, total = Math.max(1, b.pages || 1);
   const readP = Math.min(total, b.pdf ? (s.readPages || []).length : b.page);
   const today = bookPagesToday(ctx, b.id);
-  return <BookTile book={b} title={b.title} badge={`${readP > 0 ? Math.max(1, Math.floor(readP / total * 100)) : 0}%`} tone={today ? 'done' : 'free'} status={today ? `${today} page${today === 1 ? '' : 's'} today` : `${readP}/${total} pages`} onClick={onClick} />;
+  return <BookTile book={b} title={b.title} pct={readP / total * 100} badge={`${readP}/${total}`} tone={today ? 'done' : 'free'} status={today ? `${plural(today, 'page')} today` : readP ? `${plural(total - readP, 'page')} left` : 'Not started'} onClick={onClick} />;
 }
 
 // The Today heading: a greeting for the time of day, with the first name when there is one. Kept in one
