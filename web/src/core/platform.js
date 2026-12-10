@@ -7,7 +7,7 @@ export const TODAY = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); retu
 
 export const Platform = (() => {
   const N = window.VPNative || null;
-  const subs = { library: new Set(), resume: new Set() };
+  const subs = { library: new Set(), resume: new Set(), open: new Set() };
   const pending = {};
   let seq = 0;
   const call = (fn, ...args) => new Promise((res) => { const id = 'c' + (++seq); pending[id] = res; fn(id, ...args); });
@@ -16,6 +16,7 @@ export const Platform = (() => {
     resolve(id, json) { const r = pending[id]; delete pending[id]; if (r) r(json == null ? null : JSON.parse(json)); },
     library() { subs.library.forEach(fn => fn()); },
     resume() { subs.resume.forEach(fn => fn()); },
+    open() { subs.open.forEach(fn => fn()); }, // a reminder or widget about a book was tapped (takeOpen() says which)
     insets(top, bottom) { const s = document.documentElement.style; s.setProperty('--sat', top + 'px'); s.setProperty('--sab', bottom + 'px'); },
   };
 
@@ -35,6 +36,13 @@ export const Platform = (() => {
     native: !!N,
     onLibrary(fn) { subs.library.add(fn); return () => subs.library.delete(fn); },
     onResume(fn) { subs.resume.add(fn); return () => subs.resume.delete(fn); },
+    onOpen(fn) { subs.open.add(fn); return () => subs.open.delete(fn); },
+    // The book a tapped reminder or widget is about ({ id, to }), once; null when there is none
+    // (browser testing: set window.__vpPendingOpen = { id } and call __vp.open())
+    takeOpen() {
+      if (!N) { const o = window.__vpPendingOpen || null; window.__vpPendingOpen = null; return o; }
+      try { return N.takeOpen ? JSON.parse(N.takeOpen() || 'null') : null; } catch (e) { return null; }
+    },
 
     // Files in the Volapace folder: [{ id, name, size, mtime, pages, title, cover }]
     async listFiles() {
@@ -81,7 +89,7 @@ export const Platform = (() => {
       if (N) { N.shareFile(name, mime, b64, text || ''); return Promise.resolve(true); }
       download(name, b64ToBlob(b64, mime)); return Promise.resolve(true);
     },
-    setReminder(cfg) { if (N) N.setReminder(JSON.stringify(cfg)); },
+    setReminder(cfg) { if (N) N.setReminder(JSON.stringify(cfg)); else window.__vpReminders = cfg; }, // (kept for testing in a browser)
     // Home-screen streak widget: the days the goal was met (the widget works out the streak itself)
     setWidget(data) { if (N && N.setWidget) N.setWidget(JSON.stringify(data)); },
     // Pick a CSV / JSON export to import. Resolves with { name, text } or null.

@@ -101,6 +101,7 @@ final class Bridge {
     @JavascriptInterface public void stopSpeaking() { act.speaker.stop(); }
     @JavascriptInterface public void pickText(String cb) { act.runOnUiThread(() -> act.pickText(cb)); }
     @JavascriptInterface public void setWidget(String json) { StreakWidget.save(act, json); }
+    @JavascriptInterface public String takeOpen() { return act.takeOpen(); }
     @JavascriptInterface public void pickImage(String cb) { act.runOnUiThread(() -> act.pickImage(cb, false)); }
     @JavascriptInterface public void pickCover(String cb) { act.runOnUiThread(() -> act.pickImage(cb, true)); }
     @JavascriptInterface public String folderInfo() {

@@ -3,13 +3,12 @@
 
 import React from 'react';
 import { dayISO } from './core/dates.js';
-import { plural } from './core/format.js';
 import { Lib, PdfStore, clearBook, pickBook } from './core/library.js';
-import { activeBooks, behindOf, freeBooks, startPageOf } from './core/plan.js';
+import { activeBooks, freeBooks, startPageOf } from './core/plan.js';
 import { Platform, TODAY } from './core/platform.js';
-import { notifyOf, quietOf } from './core/settings.js';
+import { reminderPayload } from './core/notify.js';
 import { applyHistory } from './core/stats.js';
-import { doneSet, streakCount } from './core/streak.js';
+import { doneSet } from './core/streak.js';
 import { ReaderScreen } from './reader/reader.jsx';
 import { IncomingSheet, ScanScreen, UploadScreen } from './screens/add-book.jsx';
 import { PlanScreen } from './screens/book.jsx';
@@ -207,25 +206,32 @@ export function App() {
     return () => { un1(); un2(); };
   }, []);
 
-  // ── reminders (local notifications, scheduled by the Android shell) ──
+  // ── reminders (local notifications, scheduled by the Android shell; what they say: core/notify.js) ──
   React.useEffect(() => {
-    const n = notifyOf(ctx), q = quietOf(ctx);
-    const active = activeBooks(ctx);
-    const first = active[0];
-    const late = first && behindOf(first.s);
-    const text = !first ? 'Pick up where you left off.'
-      : late ? `You\u2019re ${plural(late.days, 'day')} behind on ${first.plan.title}. Read pages ${late.from}–${late.to} to catch up.`
-      : (first.plan.goalType === 'time' ? `Read ${first.plan.minutes} minutes of ${first.plan.title}` : `Read pages ${first.plan.from}–${first.plan.to} of ${first.plan.title}`) + (active.length > 1 ? `, plus ${plural(active.length - 1, 'more book', 'more books')}.` : ' today.');
+    const active = activeBooks(ctx), first = active[0];
     const done = [...doneSet(ctx)].sort();
-    Platform.setReminder({ on: !!n.on && (active.length > 0 || Lib.list().length > 0), time: n.time, rescueTime: n.rescueTime, rescue: !!n.rescue && streakCount(doneSet(ctx)) > 0, text,
-      lastDone: done[done.length - 1] || '', quiet: q.on ? { from: q.from, to: q.to, days: Object.keys(q.days).filter(d => q.days[d]) } : null });
+    Platform.setReminder(reminderPayload(ctx));
     // the covers of the books being read (plans first), for the widget; `total` lets it show +N for the rest
     const all = [...active.map(b => b.entry), ...freeBooks(ctx, new Set(active.map(b => b.entry.id))).map(b => b.entry)];
     Platform.setWidget({ days: done.slice(-400), book: first ? first.plan.title : '', total: all.length,
       covers: all.slice(0, 3).map(e => ({ id: e.id, title: e.title || '', paper: !!e.paper })) });
-  }, [ctx.notify, ctx.quiet, ctx.doneDates, ctx.bookId, ctx.days, ctx.doneDays, ctx.finishedAt, ctx.paused, ctx.planDraft, ctx.restDays, ctx.planVer, ctx.planDays, ctx.skip, ctx.goalType, ctx.minutes, ctx.title]);
+  }, [ctx.notify, ctx.quiet, ctx.doneDates, ctx.bookId, ctx.days, ctx.doneDays, ctx.finishedAt, ctx.paused, ctx.planDraft, ctx.restDays, ctx.planVer, ctx.planDays, ctx.skip, ctx.goalType, ctx.minutes, ctx.title, ctx.frozenDates, ctx.streakSavers]);
 
-  // Tapping a reminder or the home-screen widget lands on Today
+  // A reminder or widget about one book opens that book: the reader at the page to read (or the book page
+  // for a paper book); a book that's gone falls back to Today. Not during the first run or a plan setup.
+  const openFromNotice = () => {
+    const o = Platform.takeOpen();
+    if (!o || !o.id) return;
+    if (!localStorage.getItem('vp_intro') || ctxRef.current.planDraft) return;
+    const e = Lib.get(o.id);
+    if (!e || e.hidden) { window.__vpHome(); return; }
+    if (modal) settleModal();
+    openBook(e, 0, e.paper || o.to === 'book' ? 'book' : 'reader');
+  };
+  const noticeRef = React.useRef(null); noticeRef.current = openFromNotice; // the latest screen and state
+  React.useEffect(() => { const run = () => Lib.sync().then(() => noticeRef.current()); run(); return Platform.onOpen(run); }, []);
+
+  // Tapping a general reminder or the streak widget lands on Today
   window.__vpHome = () => {
     // first run, or in the middle of setting up a plan: stay where you are
     if (!localStorage.getItem('vp_intro') || screen === 'intro' || screen === 'hello' || ctxRef.current.planDraft || !hasAnything()) return;

@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private boolean imageCover; // the picked image is a book cover (2:3), not a square photo
     private byte[] saveData;
     private String incoming;           // JSON of a book handed over by another app, until the UI takes it
+    private String openBook;           // {"id","to"} of the book a tapped reminder or widget is about, until the UI takes it
     private boolean dark, askedNotify;
     private FrameLayout root;
 
@@ -359,6 +360,14 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     private void handleIntent(Intent i) {
         if (i == null) return;
+        String book = i.getStringExtra("vp_book");
+        if (book != null && !book.isEmpty()) {
+            // a reminder or widget about one book: the UI opens it (now, or when it has loaded)
+            i.removeExtra("vp_book"); i.removeExtra("vp_home");
+            try { openBook = new org.json.JSONObject().put("id", book).put("to", i.getStringExtra("vp_to") == null ? "" : i.getStringExtra("vp_to")).toString(); } catch (Exception ignored) {}
+            js("window.__vp && __vp.open && __vp.open()");
+            return;
+        }
         if (i.getBooleanExtra("vp_home", false)) { i.removeExtra("vp_home"); js("window.__vpHome && __vpHome()"); return; }
         Uri uri = null;
         if (Intent.ACTION_VIEW.equals(i.getAction())) uri = i.getData();
@@ -372,6 +381,7 @@ public class MainActivity extends Activity {
         });
     }
     synchronized String takeIncoming() { String s = incoming; incoming = null; return s; }
+    synchronized String takeOpen() { String s = openBook; openBook = null; return s; }
 
     // ── theme: status / navigation bar icon colours follow the app theme ──
     @SuppressWarnings("deprecation")
