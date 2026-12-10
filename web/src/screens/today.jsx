@@ -11,7 +11,7 @@ import { TODAY } from '../core/platform.js';
 import { bookSecsToday } from '../core/stats.js';
 import { doneSet } from '../core/streak.js';
 import { BookCover } from '../ui/covers.jsx';
-import { Avatar, SCREEN_PAD } from '../ui/layout.jsx';
+import { Avatar, HowItWorks, SCREEN_PAD } from '../ui/layout.jsx';
 import { Brand } from '../ui/logo.jsx';
 import { CatchUpSteps, StreakSaveCard, StreakWeek } from '../ui/progress.jsx';
 import { HScroll, Icon, ProgressBar, SearchBar, SectionHead } from '../ui/theme.jsx';
@@ -32,6 +32,12 @@ export function TodayScreen({ go, ctx = {}, update, account, openBook }) {
       {lib.length > 0 && <SearchBar placeholder="Search your library" onClick={() => go('library')} style={{ marginBottom: 16 }} />}
 
       {prompt && <PromptCard kind={prompt} go={go} />}
+      {/* a first run: what happens next, in three steps */}
+      {prompt === 'start' && <HowItWorks steps={[
+        ['upload', 'Add a book', 'A PDF on this phone, or a paper book you’re reading'],
+        ['target', 'Choose your pace', 'A finish date, or a few pages or minutes a day'],
+        ['flame', 'Read a little each day', 'Tick your pages and build a streak. Reminders help.'],
+      ]} />}
       {lead && planCard(lead, true)}
       {also.length === 1 && <>
         <SectionHead title="Also today" style={{ marginTop: 8 }} />

@@ -3,14 +3,15 @@
 import React from 'react';
 import { MONTH_ABBR, dayISO, shiftDay } from '../core/dates.js';
 import { fmtTime, plural, timeParts } from '../core/format.js';
+import { Lib } from '../core/library.js';
 import { activeBooks } from '../core/plan.js';
 import { TODAY } from '../core/platform.js';
 import { firstActiveDay, lifetimeStats, logDay, monthsMet, rangeStats, readingPace, todayMinutes, weekStart } from '../core/stats.js';
 import { doneSet } from '../core/streak.js';
 import { YearGoalSheet } from './profile-sheets.jsx';
 import { LegendDot } from './schedule.jsx';
-import { H1, SCREEN_PAD } from '../ui/layout.jsx';
-import { Chip, Icon, IconBtn, ProgressBar, READ_GREEN, Ring, SP, SectionHead, TextBtn } from '../ui/theme.jsx';
+import { H1, HowItWorks, SCREEN_PAD } from '../ui/layout.jsx';
+import { Button, Chip, Icon, IconBtn, ProgressBar, READ_GREEN, Ring, SP, SectionHead, TextBtn } from '../ui/theme.jsx';
 
 // ════════════════════════════════════════════════════════════
 // PROGRESS — every figure comes from the local history (core/stats.js)
@@ -72,6 +73,8 @@ function GoalCalendar({ range, ctx }) {
 
 export function ProgressScreen({ ctx = {}, go, update, openModal, closeModal }) {
   const [range, setRange] = React.useState('week');
+  // nothing read yet: one clear empty state instead of a page of zeros
+  const fresh = !Object.keys(ctx.log || {}).length && !(ctx.doneDates || []).length && !(ctx.finished || []).length;
   const R = React.useMemo(() => rangeStats(ctx, range), [ctx.log, ctx.finished, range]);
   const life = lifetimeStats(ctx);
   const sum = R.summary || { pages: life.pages, secs: life.secs, books: life.books };
@@ -134,10 +137,11 @@ export function ProgressScreen({ ctx = {}, go, update, openModal, closeModal }) 
         <h1 style={H1}>Progress</h1>
         {set.size > 0 && <IconBtn name="share" label="Share your streak card" onClick={() => go('streak')} />}
       </div>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+      {!fresh && <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
         {[['week', 'This week'], ['month', 'This month'], ['year', 'This year']].map(([k, l]) => <Chip key={k} on={range === k} onClick={() => pickRange(k)}>{l}</Chip>)}
-      </div>
+      </div>}
 
+      {fresh ? <ProgressEmpty go={go} /> : (
       <div key={range} style={{ animation: 'fadeUp .28s cubic-bezier(.2,.8,.2,1)' }}>
         {life.streak > 0 && (
         <button onClick={() => go('streak')} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 14, textAlign: 'left', cursor: 'pointer', padding: 16, borderRadius: 'var(--card-radius)', marginBottom: 12, background: 'var(--sage)', border: 'none', color: '#fff' }}>
@@ -257,7 +261,29 @@ export function ProgressScreen({ ctx = {}, go, update, openModal, closeModal }) 
             <div style={{ fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)', marginTop: 8 }}>{pace.session != null ? 'Average session length' : 'Shows after your first session'}</div>
           </div>
         </div>
+      </div>)}
+    </div>
+  );
+}
+
+// Before the first page: what this tab will show, and the way to get there
+function ProgressEmpty({ go }) {
+  const has = Lib.list().length > 0;
+  return (
+    <div style={{ animation: 'fadeUp .28s cubic-bezier(.2,.8,.2,1)' }}>
+      <div style={{ textAlign: 'center', padding: '28px 12px 24px' }}>
+        <div style={{ width: 64, height: 64, borderRadius: 999, background: 'var(--sage-soft)', color: 'var(--sage)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}><Icon name="chart" size={28} /></div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 19, color: 'var(--ink)', letterSpacing: -0.3 }}>Your progress starts with your first page</div>
+        <div style={{ fontFamily: 'var(--font-ui)', fontSize: 14, color: 'var(--ink-2)', marginTop: 6, lineHeight: 1.45 }}>Every number here comes from your own reading, so it fills in as you go.</div>
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 16 }}>
+          <Button icon={has ? 'book' : 'plus'} onClick={() => go(has ? 'today' : 'upload')}>{has ? 'Go to Today' : 'Add a book'}</Button>
+        </div>
       </div>
+      <HowItWorks title="What you’ll see here" numbered={false} steps={[
+        ['flame', 'Your streak', 'Days in a row you meet your reading goal'],
+        ['clock', 'Time invested', 'Minutes in the reader, day by day'],
+        ['pages', 'Pages and books', 'What you read this week, month and year'],
+      ]} />
     </div>
   );
 }

@@ -57,3 +57,25 @@ export function Row({ icon, title, sub, control, children, last }) {
     </div>
   );
 }
+
+// First-run guide: steps (numbered, or a plain list) in one bordered card (Today and Progress before there's any reading).
+// steps: [[icon, title, sub], …]
+export function HowItWorks({ title = 'How Volapace works', steps, numbered = true, style = {} }) {
+  return (
+    <div style={{ padding: '14px 16px 4px', borderRadius: 'var(--card-radius)', border: '1px solid var(--line)', background: 'var(--surface)', marginBottom: 12, ...style }}>
+      <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 15, color: 'var(--ink)', marginBottom: 4 }}>{title}</div>
+      {steps.map(([icon, t, sub], i) => (
+        <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: i < steps.length - 1 ? '1px solid var(--line)' : 'none' }}>
+          <div style={{ position: 'relative', width: 36, height: 36, borderRadius: 999, background: 'var(--fill)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <Icon name={icon} size={18} />
+            {numbered && <span style={{ position: 'absolute', right: -3, top: -3, width: 16, height: 16, borderRadius: 999, background: 'var(--ink)', color: 'var(--cream)', fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 10, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>}
+          </div>
+          <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-ui)' }}>
+            <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--ink)' }}>{t}</div>
+            <div style={{ fontSize: 12.5, color: 'var(--ink-2)', marginTop: 1, lineHeight: 1.35 }}>{sub}</div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
