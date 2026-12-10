@@ -41,7 +41,7 @@ export function planDates(ctx, sched = planSchedule(ctx)) {
   const N = sched.length, rest = restDaysOf(ctx);
   const done = ctx.doneDays || 0;
   const f = done < N ? done : N;
-  const todayDone = done > 0 && bookDoneToday(ctx);
+  const todayDone = (done > 0 || startsLater(ctx)) && bookDoneToday(ctx);
   return sched.map((d, i) => {
     if (d.doneOn) return new Date(d.doneOn + 'T00:00:00');
     if (i < f) return shiftDay(TODAY, i - f);
@@ -212,6 +212,28 @@ export function readInRange(ctx, from, to) { const s = readSet(ctx); let k = 0; 
 export const hasPlan = (s) => !!(s && s.days && !s.planDraft);
 
 // Has this book's own daily reading been finished today? (Each book has its own day; the streak is shared.)
+// ── Re-planning (Edit plan, Change finish date) ──────────────
+// A new plan covers the pages still to read: from the first reading page not ticked yet (a PDF; pages
+// before the plan's start don't count) or the page a paper book is on. When today's reading is already
+// done (or today is a rest day), the new plan's day 1 is the next reading day, so today stays done.
+export function replanFrom(s) {
+  const list = readingList(s), start = Math.min(list.length - 1, s.planStart || 0);
+  let ri;
+  if (s.hasPdf) { const rs = readSet(s); ri = list.findIndex((p, i) => i >= start && !rs.has(p)); if (ri < 0) ri = list.length - 1; }
+  else ri = Math.min(list.length - 1, readIdx(list, s.page || 1));
+  const rest = restDaysOf(s);
+  const restToday = rest.length < 7 && rest.includes(TODAY.getDay());
+  const startToday = !restToday && !(hasPlan(s) && bookDoneToday(s));
+  return {
+    ri, page: list[ri], left: Math.max(1, list.length - ri), startToday,
+    finishFor: (days, r = rest) => addReadingDays(TODAY, Math.max(0, days - (startToday ? 1 : 0)), r),
+    anchor: { date: dayISO(startToday ? TODAY : shiftDay(TODAY, 1)), done: 0 },
+  };
+}
+
+// The plan's day 1 is after today (re-planned once today's reading was done)
+export const startsLater = (s) => !!(s && s.planAnchor && s.planAnchor.date > dayISO(TODAY));
+
 // A plan day finished today counts only once nothing is owed any more: finishing missed days (catching
 // up) doesn't make today's own reading done.
 export function bookDoneToday(s) { return touchedToday(s) && !owedOf(s); }
@@ -246,7 +268,7 @@ export function withRestDays(s, rest) {
   const sched = planSchedule(s), done = Math.min(s.doneDays || 0, sched.length);
   const left = sched.slice(done).reduce((a, d) => a + d.count, 0);
   if (left <= 0) return out;
-  const from = done && bookDoneToday(s) ? shiftDay(TODAY, 1) : TODAY;
+  const from = (done || startsLater(s)) && bookDoneToday(s) ? shiftDay(TODAY, 1) : TODAY;
   const avail = readingDaysFrom(dayISO(from), new Date(s.planBy + 'T00:00:00'), rest);
   if (avail < 1) return out; // the date has passed: keep the daily amount, the finish date moves
   const R = Math.min(left, avail);
@@ -260,7 +282,7 @@ export function withRestDays(s, rest) {
 export function finishOf(s) {
   const rest = restDaysOf(s), left = Math.max(1, (s.days || 1) - (s.doneDays || 0));
   const restToday = rest.length < 7 && rest.includes(TODAY.getDay());
-  const start = ((s.doneDays || 0) && bookDoneToday(s)) || restToday ? 1 : 0;
+  const start = (((s.doneDays || 0) || startsLater(s)) && bookDoneToday(s)) || restToday ? 1 : 0;
   return addReadingDays(TODAY, left - 1 + start, rest);
 }
 
@@ -276,7 +298,7 @@ export function behindOf(s) {
 export function owedOf(s) {
   if (!hasPlan(s) || s.paused || s.finishedAt) return null;
   const a = s.planAnchor || (s.planStartDate ? { date: s.planStartDate, done: 0 } : null); // plans from before anchors
-  if (!a || !a.date) return null;
+  if (!a || !a.date || a.date > dayISO(TODAY)) return null;
   const N = s.days || 1, done = s.doneDays || 0;
   if (done >= N) return null;
   const rest = restDaysOf(s);

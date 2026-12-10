@@ -5,7 +5,7 @@ import React from 'react';
 import { dayISO, fmtDate, isoDate, shiftDay, shortDate } from '../core/dates.js';
 import { plural } from '../core/format.js';
 import { Lib, PdfStore, currentBook, isFav, setFav, useChapters, useLib } from '../core/library.js';
-import { PAGES_PER_HOUR, PLAN_FIELDS, addReadingDays, behindOf, bookPagesToday, chaptersFor, finishDates, hasPlan, paperLogged, planOf, planSchedule, readIdx, readInRange, readSet, readingDaysFrom, readingDaysUntil, readingList, reanchor, restDaysOf, startPageOf, withCh } from '../core/plan.js';
+import { PAGES_PER_HOUR, PLAN_FIELDS, addReadingDays, behindOf, finishOf, replanFrom, bookPagesToday, chaptersFor, finishDates, hasPlan, paperLogged, planOf, planSchedule, readInRange, readSet, readingDaysFrom, readingDaysUntil, readingList, reanchor, restDaysOf, startPageOf, withCh } from '../core/plan.js';
 import { Platform, TODAY } from '../core/platform.js';
 import { bookSecsToday, readingPace } from '../core/stats.js';
 import { doneSet, markTodayDone, streakCount, todayIsDone } from '../core/streak.js';
@@ -390,19 +390,17 @@ function DeletePlanSheet({ ctx, update, close }) {
 // Move the finish date earlier or later; the rest of the book is re-spread from where you are
 function RecalibrateSheet({ ctx, update, close }) {
   const plan = planOf(ctx);
-  const list = plan.list;
   const rest = restDaysOf(ctx);
-  const ri = Math.min(list.length - 1, readIdx(list, ctx.page || plan.from));
-  const left = Math.max(1, list.length - ri);
+  const from = replanFrom(ctx), ri = from.ri, left = from.left;
   const remaining = Math.max(1, plan.days - plan.doneDays);
-  const startOff = todayIsDone(ctx) ? 1 : 0;
-  const curFinish = addReadingDays(TODAY, Math.max(0, remaining - 1 + startOff), rest);
+  const curFinish = finishOf(ctx);
   const [days, setDays] = React.useState(Math.min(remaining, left));
-  const finish = addReadingDays(TODAY, Math.max(0, days - 1), rest);
+  const finish = from.finishFor(days);
   const diff = Math.round((finish - curFinish) / 864e5);
   const ppd = Math.ceil(left / days);
-  const onDate = (v) => { if (!v) return; const [y, m, d] = v.split('-').map(Number); setDays(Math.max(1, Math.min(left, readingDaysUntil(new Date(y, m - 1, d), rest) + 1))); };
-  const save = () => { update({ planStart: ri, doneDays: 0, days, ppd, goalType: plan.goalType === 'time' ? 'time' : 'pages', restDays: rest, dayDates: {}, planDays: null, mode: 'Custom', planVer: (ctx.planVer || 0) + 1, planAnchor: { date: dayISO(TODAY), done: 0 }, planBy: isoDate(finish) }); close(); };
+  // the picked date is the last reading day: count the reading days up to it from the plan's first day
+  const onDate = (v) => { if (!v) return; const [y, m, d] = v.split('-').map(Number); setDays(Math.max(1, Math.min(left, readingDaysUntil(new Date(y, m - 1, d), rest) + (from.startToday ? 1 : 0)))); };
+  const save = () => { update({ planStart: ri, doneDays: 0, days, ppd, goalType: plan.goalType === 'time' ? 'time' : 'pages', restDays: rest, dayDates: {}, planDays: null, paperDay: null, mode: 'Custom', planVer: (ctx.planVer || 0) + 1, planAnchor: from.anchor, planBy: isoDate(finish) }); close(); Platform.toast(`Plan updated · ${plural(ppd, 'page')} a day`, { icon: 'check' }); };
   return (
     <BottomSheet>
       <SheetHeader icon="calendar" title="Change finish date" sub="Spread the rest of the book over a new plan" />
@@ -417,7 +415,7 @@ function RecalibrateSheet({ ctx, update, close }) {
       <div style={{ fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 13.5, color: 'var(--ink-2)', margin: '16px 0 8px' }}>Or pick the date</div>
       <label style={{ display: 'flex', alignItems: 'center', gap: 10, height: 50, padding: '0 14px', borderRadius: 14, background: 'var(--fill)', border: '1px solid var(--line)', cursor: 'pointer' }}>
         <Icon name="calendar" size={20} style={{ color: 'var(--ink-2)' }} />
-        <input type="date" value={isoDate(finish)} min={isoDate(TODAY)} onChange={e => onDate(e.target.value)}
+        <input type="date" value={isoDate(finish)} min={isoDate(from.finishFor(1))} onChange={e => onDate(e.target.value)}
           style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontFamily: 'var(--font-ui)', fontWeight: 500, fontSize: 15.5, color: 'var(--ink)', colorScheme: 'light dark' }} />
       </label>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, background: 'var(--sage)', color: '#fff', margin: '14px 0 16px' }}>
@@ -540,9 +538,7 @@ function HeroDay({ ahead, hasPdf, chs, i, N, goal, range, date, isTime, minutes,
 
 function EditPlanSheet({ ctx, update, close }) {
   const plan = planOf(ctx);
-  const list = plan.list;
-  const ri = Math.min(list.length - 1, readIdx(list, ctx.page || plan.from));
-  const left = Math.max(1, list.length - ri);
+  const from = replanFrom(ctx), ri = from.ri, left = from.left;
   const [basis, setBasis] = React.useState(plan.goalType === 'time' ? 'time' : 'days');
   const [days, setDays] = React.useState(Math.max(1, Math.min(left, Math.ceil(left / plan.ppd))));
   const [ppd, setPpd] = React.useState(plan.ppd);
@@ -550,16 +546,16 @@ function EditPlanSheet({ ctx, update, close }) {
   const [rest, setRestRaw] = React.useState(() => restDaysOf(ctx));
   const ppdN = basis === 'days' ? Math.ceil(left / days) : basis === 'pages' ? ppd : Math.max(1, Math.round(mins * (readingPace(ctx).pph || PAGES_PER_HOUR) / 60));
   const daysN = basis === 'days' ? days : Math.max(1, Math.ceil(left / ppdN));
-  const finish = addReadingDays(TODAY, Math.max(0, daysN - 1), rest);
+  const finish = from.finishFor(daysN, rest);
   // by days left, the finish date is the target: new rest days change the pages a day, not the date
-  const setRest = (r) => { if (basis === 'days') setDays(Math.max(1, Math.min(left, readingDaysFrom(dayISO(TODAY), finish, r)))); setRestRaw(r); };
-  const save = () => { update({ planStart: ri, doneDays: 0, days: daysN, ppd: ppdN, goalType: basis === 'time' ? 'time' : 'pages', minutes: mins, restDays: rest, dayDates: {}, mode: 'Custom', planVer: (ctx.planVer || 0) + 1, planAnchor: { date: dayISO(TODAY), done: 0 }, planBy: basis === 'days' ? isoDate(finish) : undefined }); close(); };
+  const setRest = (r) => { if (basis === 'days') setDays(Math.max(1, Math.min(left, readingDaysFrom(dayISO(from.startToday ? TODAY : shiftDay(TODAY, 1)), finish, r)))); setRestRaw(r); };
+  const save = () => { update({ planStart: ri, doneDays: 0, days: daysN, ppd: ppdN, goalType: basis === 'time' ? 'time' : 'pages', minutes: mins, restDays: rest, dayDates: {}, planDays: null, paperDay: null, mode: 'Custom', planVer: (ctx.planVer || 0) + 1, planAnchor: from.anchor, planBy: basis === 'days' ? isoDate(finish) : undefined }); close(); Platform.toast(`Plan updated · done by ${shortDate(finish)}`, { icon: 'check' }); };
   const stat = (n, l) => <div style={{ flex: 1 }}><div style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 18, color: 'var(--ink)', letterSpacing: -0.3 }}>{n}</div><div style={{ fontFamily: 'var(--font-ui)', fontSize: 11.5, color: 'var(--ink-2)', marginTop: 2 }}>{l}</div></div>;
   return (
     <BottomSheet>
       <SheetHeader icon="edit" title="Edit plan" sub="Re-plan from where you are now" />
       <div style={{ display: 'flex', gap: 8, padding: 14, borderRadius: 16, background: 'var(--fill)', marginBottom: 16 }}>
-        {stat(`p. ${ctx.page || plan.from}`, 'You\u2019re on')}
+        {stat(`p. ${from.page}`, from.startToday ? 'Next to read' : 'Starts tomorrow at')}
         {stat(left, 'Pages left')}
         {stat(`${plan.doneDays}/${plan.days}`, 'Days done')}
       </div>
