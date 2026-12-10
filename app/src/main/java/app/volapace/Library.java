@@ -234,8 +234,8 @@ final class Library {
 
     private void queueCovers() {
         List<Row> todo = new ArrayList<>();
-        synchronized (this) { for (Row r : byName.values()) if (r.pages > 0 && !r.cover) todo.add(r); }
-        for (Row r : todo) covers.execute(() -> { if (renderCover(r)) { save(); notifyChanged(); } });
+        synchronized (this) { for (Row r : byName.values()) if (r.pages > 0 && (!r.cover || !coverFile(r.id).exists())) todo.add(r); } // the cache can be cleared
+        for (Row r : todo) covers.execute(() -> { if (renderCover(r)) { save(); notifyChanged(); StreakWidget.refreshAll(ctx); } }); // widgets show the covers
     }
 
     private boolean renderCover(Row r) {

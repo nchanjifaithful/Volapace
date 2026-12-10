@@ -43,22 +43,33 @@ public class StreakWidget extends AppWidgetProvider {
 
     static void save(Context c, String json) {
         c.getSharedPreferences(PREFS, 0).edit().putString("data", json).apply();
-        refresh(c);
+        refreshAll(c);
+    }
+
+    /** Redraw every Volapace widget (new data, or a cover that just finished rendering). */
+    static void refreshAll(Context c) {
+        try { refresh(c); } catch (Throwable ignored) {}
     }
 
     static void refresh(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         int[] ids = m.getAppWidgetIds(new ComponentName(c, StreakWidget.class));
-        if (ids != null && ids.length > 0) for (int id : ids) m.updateAppWidget(id, views(c, m, id));
+        if (ids != null && ids.length > 0) for (int id : ids) update(c, m, id);
     }
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
-        for (int id : ids) m.updateAppWidget(id, views(c, m, id));
+        for (int id : ids) update(c, m, id);
+    }
+
+    // a widget that can't be drawn must never take the home screen's "Can't load widget" with it
+    private static void update(Context c, AppWidgetManager m, int id) {
+        try { m.updateAppWidget(id, views(c, m, id, true)); }
+        catch (Throwable t) { try { m.updateAppWidget(id, views(c, m, id, false)); } catch (Throwable ignored) {} } // without the covers
     }
 
     // resizing the widget redraws it for its new size (layout and cover size)
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle opts) {
-        m.updateAppWidget(id, views(c, m, id));
+        update(c, m, id);
     }
 
     /**
@@ -68,7 +79,7 @@ public class StreakWidget extends AppWidgetProvider {
      * When more books are being read than are shown, the last cover gets a small "+N" pill at its foot.
      */
     static Bitmap coverStack(Context c, JSONArray covers, float heightDp, int max, int total) {
-        if (covers == null || covers.length() == 0) return null;
+        if (covers == null || covers.length() == 0 || heightDp < 8) return null;
         int n = Math.min(max, covers.length());
         float dp = c.getResources().getDisplayMetrics().density;
         int ch = Math.round(heightDp * dp), cw = Math.round(ch * 2f / 3f), step = Math.round(cw * 0.6f), ring = Math.max(2, Math.round(1.5f * dp));
@@ -86,7 +97,7 @@ public class StreakWidget extends AppWidgetProvider {
             Bitmap b = null;
             if (!o.optBoolean("paper") && id.matches("[A-Za-z0-9_-]+")) {
                 File f = new File(new File(c.getCacheDir(), "covers"), id + ".jpg");
-                if (f.exists()) b = BitmapFactory.decodeFile(f.getAbsolutePath());
+                if (f.exists()) { try { b = BitmapFactory.decodeFile(f.getAbsolutePath()); } catch (Throwable ignored) {} }
             }
             if (b != null) {
                 BitmapShader sh = new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
@@ -131,7 +142,7 @@ public class StreakWidget extends AppWidgetProvider {
      * The widget at its current size: a compact layout when it's short, and the covers drawn as large as the
      * space beside the streak allows (never over the text, which keeps at least TEXT_W dp).
      */
-    private static RemoteViews views(Context c, AppWidgetManager m, int id) {
+    private static RemoteViews views(Context c, AppWidgetManager m, int id, boolean withCovers) {
         Bundle opts = m.getAppWidgetOptions(id);
         int wDp = opts != null ? opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) : 0;  // portrait width
         int hDp = opts != null ? opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) : 0; // portrait height
@@ -139,7 +150,7 @@ public class StreakWidget extends AppWidgetProvider {
         if (hDp <= 0) hDp = 170;
         boolean small = hDp < 150;
         RemoteViews v = new RemoteViews(c.getPackageName(), small ? R.layout.widget_streak_small : R.layout.widget_streak);
-        Set<String> done = new HashSet<>();
+        Set<String> done = new HashSet<>(), saved = new HashSet<>();
         String book = "";
         JSONArray covers = null;
         int total = 0;
@@ -147,6 +158,8 @@ public class StreakWidget extends AppWidgetProvider {
             JSONObject o = new JSONObject(c.getSharedPreferences(PREFS, 0).getString("data", "{}"));
             JSONArray a = o.optJSONArray("days");
             if (a != null) for (int i = 0; i < a.length(); i++) done.add(a.optString(i));
+            JSONArray fz = o.optJSONArray("frozen"); // days kept by a streak saver: they bridge the streak without counting
+            if (fz != null) for (int i = 0; i < fz.length(); i++) saved.add(fz.optString(i));
             book = o.optString("book", "");
             covers = o.optJSONArray("covers");
             total = o.optInt("total", covers == null ? 0 : covers.length());
@@ -158,7 +171,11 @@ public class StreakWidget extends AppWidgetProvider {
         Calendar k = Calendar.getInstance();
         if (!todayDone) k.add(Calendar.DATE, -1);
         int streak = 0;
-        while (done.contains(iso(k)) && streak < 5000) { streak++; k.add(Calendar.DATE, -1); }
+        for (int n = 0; n < 5000; n++) {
+            String day = iso(k);
+            if (done.contains(day)) streak++; else if (!saved.contains(day)) break;
+            k.add(Calendar.DATE, -1);
+        }
 
         v.setTextViewText(R.id.w_streak, String.valueOf(streak));
         if (!small) v.setTextViewText(R.id.w_status, todayDone ? "Today done" : streak > 0 ? "Read today to keep it" : (book.isEmpty() ? "Start a streak today" : book));
@@ -166,15 +183,15 @@ public class StreakWidget extends AppWidgetProvider {
         Calendar w = Calendar.getInstance();
         w.add(Calendar.DATE, -6);
         for (int i = 0; i < 7; i++) {
-            boolean on = done.contains(iso(w));
-            v.setImageViewResource(DOTS[i], on ? R.drawable.widget_dot_on : (i == 6 ? R.drawable.widget_dot_today : R.drawable.widget_dot_off));
+            boolean on = done.contains(iso(w)), kept = !on && saved.contains(iso(w));
+            v.setImageViewResource(DOTS[i], on ? R.drawable.widget_dot_on : kept ? R.drawable.widget_dot_saved : (i == 6 ? R.drawable.widget_dot_today : R.drawable.widget_dot_off));
             if (!small) v.setTextViewText(LABELS[i], LETTERS[w.get(Calendar.DAY_OF_WEEK) - 1]);
             w.add(Calendar.DATE, 1);
         }
 
         // Covers go where they come out biggest without touching the text: beside the streak (a column on the
         // right, as tall as the top row) when the widget is wide enough, else in the empty corner beside the name.
-        int all = covers == null ? 0 : Math.min(3, covers.length());
+        int all = covers == null || !withCovers ? 0 : Math.min(3, covers.length());
         float rowH = small ? hDp - 24 - 8 - 12 : hDp - 28 - 10 - 14 - 3 - 13;
         float textW = small ? 92 : 118, room = wDp - (small ? 24 : 28) - textW - (small ? 8 : 10) - 4;
         float sideH = all > 0 ? Math.min(Math.min(rowH - 3, room / stackW(all)), 150) : 0; // 3: the ring around the covers

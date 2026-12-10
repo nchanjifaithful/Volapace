@@ -17,7 +17,8 @@
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp"
                     android:text="@string/app_name" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
                 <!-- narrow widgets: the covers sit here, in the empty top-right corner beside the name -->
-                <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+                <!-- spacer: a FrameLayout, because home screens refuse to inflate a plain View ("Can't load widget") -->
+                <FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
                 <ImageView android:id="@+id/w_covers_top" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp"
                     android:scaleType="center" android:visibility="gone" android:contentDescription="@null" />
             </LinearLayout>
