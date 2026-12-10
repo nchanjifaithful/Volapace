@@ -12,10 +12,10 @@ import { doneSet } from '../core/streak.js';
 import { BookCover } from '../ui/covers.jsx';
 import { Avatar, SCREEN_PAD } from '../ui/layout.jsx';
 import { Brand } from '../ui/logo.jsx';
-import { CatchUpSteps, StreakWeek } from '../ui/progress.jsx';
+import { CatchUpSteps, StreakSaveCard, StreakWeek } from '../ui/progress.jsx';
 import { HScroll, Icon, ProgressBar, SearchBar, SectionHead } from '../ui/theme.jsx';
 
-export function TodayScreen({ go, ctx = {}, account, openBook }) {
+export function TodayScreen({ go, ctx = {}, update, account, openBook }) {
   const lib = useLib();
   const openLib = (f) => { window.__vpLibFilter = f; go('library'); }; // See all / See more: the Library on that filter
   const { lead, also, free, shelf, prompt } = todayLayout(ctx, lib);
@@ -24,6 +24,8 @@ export function TodayScreen({ go, ctx = {}, account, openBook }) {
   return (
     <div style={{ ...SCREEN_PAD, paddingBottom: 'calc(var(--sab) + 170px)' }}>
       <TodayHeader go={go} account={account} />
+      {/* a streak that can still be saved comes first: it only waits a day or two */}
+      <StreakSaveCard ctx={ctx} update={update} />
       {/* the streak right under the date: the first thing you see */}
       {doneSet(ctx).size > 0 && <button onClick={() => go('streak')} aria-label="Open your streak" style={{ display: 'block', width: '100%', padding: 0, border: 'none', background: 'none', textAlign: 'left', cursor: 'pointer', color: 'inherit' }}><StreakWeek ctx={ctx} style={{ marginBottom: 12 }} /></button>}
       {lib.length > 0 && <SearchBar placeholder="Search your library" onClick={() => go('library')} style={{ marginBottom: 16 }} />}

@@ -4,15 +4,16 @@ import React from 'react';
 import { dayISO, shiftDay } from '../core/dates.js';
 import { Lib } from '../core/library.js';
 import { TODAY } from '../core/platform.js';
-import { booksOn, doneSet, streakCount } from '../core/streak.js';
+import { booksOn, doneSet, saversOf, streakAtRisk, streakCount, useSavers } from '../core/streak.js';
 import { BookCover, MiniCover } from './covers.jsx';
-import { Icon, ProgressBar } from './theme.jsx';
+import { Button, Icon, ProgressBar } from './theme.jsx';
 
 // ── Streak strip ──────────────────────────────────────────────
 export function StreakWeek({ ctx, compact, style = {} }) {
   const set = doneSet(ctx);
   const n = streakCount(set);
   const todayDone = set.has(dayISO(TODAY));
+  const risk = !n ? streakAtRisk(ctx) : null; // missed a day or two, still savable
   const days = Array.from({ length: 7 }, (_, i) => shiftDay(TODAY, i - 6));
   const L = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
   return (
@@ -20,22 +21,23 @@ export function StreakWeek({ ctx, compact, style = {} }) {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Icon name="flame" size={20} style={{ color: 'var(--sage)' }} />
-          <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 17, color: 'var(--ink)', letterSpacing: -0.2 }}>{n ? `${n}-day streak` : 'Start a streak'}</span>
+          <span style={{ fontFamily: 'var(--font-ui)', fontWeight: 600, fontSize: 17, color: 'var(--ink)', letterSpacing: -0.2 }}>{n ? `${n}-day streak` : risk ? `${risk.run}-day streak` : 'Start a streak'}</span>
         </div>
-        <span style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: todayDone ? 'var(--sage)' : 'var(--ink-2)', fontWeight: todayDone ? 600 : 400 }}>{todayDone ? 'Today done' : n ? 'Read today to keep it' : 'Read today to start'}</span>
+        <span style={{ fontFamily: 'var(--font-ui)', fontSize: 13, color: todayDone ? 'var(--sage)' : 'var(--ink-2)', fontWeight: todayDone ? 600 : 400 }}>{todayDone ? 'Today done' : n ? 'Read today to keep it' : risk ? 'At risk' : 'Read today to start'}</span>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6 }}>
         {days.map((d, i) => {
-          const done = set.has(dayISO(d));
+          const done = set.has(dayISO(d)), saved = !done && set.frozen.has(dayISO(d));
           const isToday = i === 6;
           const read = done ? booksOn(ctx, dayISO(d)).map(id => Lib.get(id)).filter(Boolean) : [];
           return (
             <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
               <div style={{ position: 'relative', width: 36, height: 36, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: done ? 'var(--sage)' : 'var(--fill)', color: '#fff',
-                border: isToday && !done ? '1.5px dashed var(--ink-3)' : '1.5px solid transparent',
+                background: done ? 'var(--sage)' : saved ? 'var(--sage-soft)' : 'var(--fill)', color: saved ? 'var(--sage)' : '#fff',
+                border: isToday && !done ? '1.5px dashed var(--ink-3)' : saved ? '1.5px solid var(--sage-ring)' : '1.5px solid transparent',
                 animation: isToday && done ? 'pop .4s cubic-bezier(.2,1.4,.4,1)' : 'none' }}>
                 {done && <Icon name="check" size={18} weight="bold" />}
+                {saved && <Icon name="shield" size={16} />}
                 {/* more than one book read that day: their covers, stacked on the corner */}
                 {read.length > 1 && (
                   <div style={{ position: 'absolute', left: 25, top: 25, display: 'flex' }}>
@@ -57,6 +59,43 @@ export function StreakWeek({ ctx, compact, style = {} }) {
             </div>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+// ── Save the streak ───────────────────────────────────────────
+// Shown on Today when the last one or two days were missed but the streak can still be kept with
+// streak savers. Using them fills the missed days in (they don't add to the count); Let it go ends it.
+export function StreakSaveCard({ ctx, update, style = {} }) {
+  const risk = streakAtRisk(ctx);
+  if (!risk) return null;
+  const can = risk.have >= risk.need;
+  const when = risk.need === 1 ? 'yesterday' : 'the last two days';
+  const save = () => {
+    update(useSavers(ctx, risk));
+    if (window.__vpToast) window.__vpToast(`${risk.run}-day streak saved`, { icon: 'shield' });
+  };
+  return (
+    <div style={{ padding: 16, borderRadius: 'var(--card-radius)', border: '1.5px solid var(--sage)', background: 'var(--surface)', marginBottom: 12, animation: 'fadeUp .3s cubic-bezier(.2,.8,.2,1)', ...style }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ width: 40, height: 40, borderRadius: 999, background: 'var(--sage-soft)', color: 'var(--sage)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon name="shield" size={22} /></div>
+        <div style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-ui)' }}>
+          <div style={{ fontWeight: 600, fontSize: 16, color: 'var(--ink)', letterSpacing: -0.2 }}>{can ? `Save your ${risk.run}-day streak` : `Your ${risk.run}-day streak is at risk`}</div>
+          <div style={{ fontSize: 12.5, color: 'var(--ink-2)', marginTop: 2, lineHeight: 1.4 }}>
+            {can ? `You missed ${when}. Use ${risk.need === 1 ? 'a streak saver' : 'two streak savers'} and it keeps going.`
+              : `You missed ${when} and have ${risk.have ? 'one streak saver' : 'no streak savers'} left. Read today to start again.`}
+          </div>
+        </div>
+      </div>
+      {/* the savers you hold, as pips */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '12px 0 0', fontFamily: 'var(--font-ui)', fontSize: 12, color: 'var(--ink-2)' }}>
+        {Array.from({ length: 2 }, (_, i) => <Icon key={i} name="shield" size={14} style={{ color: i < risk.have ? 'var(--sage)' : 'var(--ink-3)', opacity: i < risk.have ? 1 : 0.5 }} />)}
+        <span>{risk.have} of 2 savers · earn one every 7 days in a row</span>
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+        <Button variant="soft" size="sm" style={{ flex: 1 }} onClick={() => update({ saverDeclined: dayISO(risk.end) })}>{can ? 'Let it go' : 'OK'}</Button>
+        {can && <Button variant="accent" size="sm" icon="shield" style={{ flex: 1.4 }} onClick={save}>{risk.need === 1 ? 'Use a saver' : 'Use 2 savers'}</Button>}
       </div>
     </div>
   );

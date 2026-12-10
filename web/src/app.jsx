@@ -254,7 +254,7 @@ export function App() {
       case 'upload':   return <UploadScreen go={go} startBook={startBook} openBook={openBook} onClose={hasAnything() ? back : null} onSkip={() => { try { localStorage.setItem('vp_skip_add', '1'); } catch (e) {} navigate('today'); }} />;
       case 'scan':     return <ScanScreen go={go} back={back} ctx={ctx} startBook={startBook} />;
       case 'pace':     return <PaceScreen go={go} back={back} ctx={ctx} update={update} openModal={openModal} closeModal={closeModal} account={account} />;
-      case 'today':    return <TodayScreen go={go} ctx={ctx} account={account} openBook={openBook} />;
+      case 'today':    return <TodayScreen go={go} ctx={ctx} update={update} account={account} openBook={openBook} />;
 
       case 'progress': return <ProgressScreen ctx={ctx} go={go} update={update} openModal={openModal} closeModal={closeModal} />;
       case 'streak':   return <StreakScreen ctx={ctx} update={update} onBack={bookBack} account={account} />;

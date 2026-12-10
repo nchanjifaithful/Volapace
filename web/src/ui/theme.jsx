@@ -75,6 +75,7 @@ const ICON_PATHS = {
   moon: <path d="M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10z"/>,
   contrast: <><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></>,
   info: <><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="1.1" fill="currentColor" stroke="none"/></>,
+  shield: <path d="M12 3.2 18.8 6v5.2c0 4.2-2.8 7.9-6.8 9.6-4-1.7-6.8-5.4-6.8-9.6V6L12 3.2z"/>,
   lock: <><rect x="5.5" y="10.5" width="13" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></>,
 };
 
